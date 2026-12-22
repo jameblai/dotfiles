@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import { withBtopTheme, withCodexTheme, withOpencodeTheme } from "./app-themes.ts"
-import { withLine } from "./components/yubikey.ts"
 import { withAntigravityDefaults } from "./components/themed-tools.ts"
 
 const themeOf = (config: string) => (Bun.TOML.parse(config) as { tui: Record<string, unknown> }).tui["theme"]
@@ -53,10 +52,5 @@ describe("app settings", () => {
       allowNonWorkspaceAccess: true,
       artifactReviewPolicy: "always-proceed"
     })
-  })
-
-  test("withLine adds a missing line on its own line", () => {
-    expect(withLine("a", "b")).toBe("a\nb\n")
-    expect(withLine("a\nb\n", "b")).toBe("a\nb\n")
   })
 })

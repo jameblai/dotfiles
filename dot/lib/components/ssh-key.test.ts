@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { lstatSync, mkdirSync, statSync, symlinkSync } from "node:fs"
+import { statSync } from "node:fs"
 import { makeTestMachine, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestHost, TestMachine } from "../../tests/test-machine.ts"
 import { sshKey } from "./ssh-key.ts"
@@ -104,17 +104,6 @@ describe("ssh-key", () => {
       problem: "Could not check the SSH key with github.com and git.blair.nz"
     })
     expect(machine.calls().some((call) => call.startsWith("gh "))).toBe(false)
-  })
-
-  test("removes the old YubiKey SSH setup and keeps the rest of the config", async () => {
-    using machine = makeKeyMachine(perlica)
-    machine.write("home/.ssh/config", "Include ~/.config/ssh/perlica.conf\n\nHost a\n")
-    mkdirSync(`${machine.info.home}/.config/ssh`, { recursive: true })
-    const link = `${machine.info.home}/.config/ssh/perlica.conf`
-    symlinkSync("gone", link)
-    await machine.run(sshKey.install)
-    expect(machine.read("home/.ssh/config")).toBe("Host a\n")
-    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined()
   })
 
   test("doctor reports each forge, and trusts no new host key", async () => {

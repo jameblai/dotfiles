@@ -3,7 +3,6 @@ import { attention, checkThat, complete, defineComponent, incomplete } from "../
 import { HomeFiles } from "../home-files.ts"
 import { Machine } from "../machine.ts"
 import { Processes } from "../processes.ts"
-import { editTextSettings } from "../settings-files.ts"
 import { TerminalOutput } from "../terminal-output.ts"
 
 interface Forge {
@@ -24,29 +23,6 @@ const keyPaths = Effect.map(Machine, (machine) => ({
   privateKey: `${machine.home}/.ssh/id_ed25519`,
   publicKey: `${machine.home}/.ssh/id_ed25519.pub`
 }))
-
-// Left by the old YubiKey and Secretive setups, which chose a key per host.
-const oldSshIncludes: ReadonlySet<string> = new Set([
-  "Include ~/.config/ssh/perlica.conf",
-  "Include ~/.config/git/secretive-servers.sshconfig"
-])
-
-const withoutOldSshIncludes = (config: string): string => {
-  const lines = config.split("\n")
-  const kept = lines.filter((line) => !oldSshIncludes.has(line))
-  return kept.length === lines.length ? config : kept.join("\n").replace(/^\n+/u, "")
-}
-
-const removeOldSshSetup = Effect.gen(function*() {
-  const machine = yield* Machine
-  const files = yield* HomeFiles
-  const { sshDirectory } = yield* keyPaths
-  const config = `${sshDirectory}/config`
-  if (yield* files.exists(config)) yield* editTextSettings(config, withoutOldSshIncludes, 0o600)
-  // stow forgets links whose package left the repo.
-  const oldLink = `${machine.home}/.config/ssh/perlica.conf`
-  if ((yield* files.kindOf(oldLink)) === "link") yield* files.remove(oldLink)
-})
 
 const createMissingKey = Effect.gen(function*() {
   const machine = yield* Machine
@@ -135,6 +111,9 @@ const askToAddKey = Effect.fnUntraced(function*(rejecting: ReadonlyArray<Forge>,
   yield* output.info(`Add this machine's SSH key to ${hostNames(rejecting)}:`)
   yield* output.plain(`\n${publicKeyText}\n`)
   for (const forge of rejecting) yield* output.plain(`  ${forge.addKeyUrl}`)
+  // dot cannot check this part, because trying the key only tests logging in.
+  yield* output.plain("\nGit also signs commits with it. On GitHub, add it a second time as a signing key.")
+  yield* output.plain("On git.blair.nz, click Verify next to it.")
   const answer = yield* output.ask("\nPress Enter when it is added, or type skip:")
   return Option.isSome(answer) && answer.value.toLowerCase() !== "skip" ? "added" as const : "skipped" as const
 })
@@ -145,7 +124,6 @@ type MissingAccess = "wait" | "report"
 const setUpSshKey = Effect.fnUntraced(function*(missingAccess: MissingAccess) {
   const files = yield* HomeFiles
   const { privateKey, publicKey } = yield* keyPaths
-  yield* removeOldSshSetup
   yield* createMissingKey
   const publicKeyFile = yield* files.readText(publicKey)
   if (Option.isNone(publicKeyFile)) {

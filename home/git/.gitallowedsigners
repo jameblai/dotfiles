@@ -1,3 +1,6 @@
+# perlica and tsuzuri. Add a new machine's key here, so git can check its signatures.
+james@blair.nz ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKVJcaA/prvm0feDjmgcmAn4Uq+kKwgLEp040NR9IVUe
+james@blair.nz ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL1nfkH+16p37q3eylkmvcINajgkPwwTPw63RqjG/6ZF
+# Retired YubiKey and Secretive keys, kept so older commits still verify.
 james@blair.nz sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIDO5CzRLd9rWVVnYr8NFmH3U3BL7msNLrdKtPVSY6I2KAAAABHNzaDo=
-# Retired Secretive key, kept so older commits still verify.
 james@blair.nz ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBAfeAYRkaPRbpan57tOCH+eT7Prn5wvlbue6Mm2LmNeaT3K2fwO39DgvObUfhbYltRJXVGL4Z79XL/MYnwLbXV0=

@@ -11,7 +11,6 @@ import { sshKey } from "./components/ssh-key.ts"
 import { stow } from "./components/stow.ts"
 import { t3code } from "./components/t3code.ts"
 import { antigravity, btop, codex, opencode, plannotator } from "./components/themed-tools.ts"
-import { yubikey } from "./components/yubikey.ts"
 
 /**
  * Everything dot manages, in run order. Later components may use what earlier ones installed.
@@ -28,7 +27,6 @@ export const componentRegistry: ReadonlyArray<Component> = [
   stow,
   skills,
   macosDefaults,
-  yubikey,
   gh,
   docker,
   neovim,

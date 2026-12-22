@@ -1,8 +1,17 @@
 [user]
 	name = James Blair
 	email = james@blair.nz
+	# Each machine signs with its own SSH key, which dot creates.
+	signingKey = ~/.ssh/id_ed25519.pub
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = ~/.gitallowedsigners
+[commit]
+	gpgSign = true
+[tag]
+	gpgSign = true
 
-# Only perlica signs tags, with the GPG key on its YubiKey (see perlica).
 [init]
 	defaultBranch = main
 
@@ -21,6 +30,6 @@
 [branch]
 	sort = -committerdate
 
-# Per-machine overrides that aren't tracked, e.g. perlica's signing setup.
+# Per-machine overrides that aren't tracked.
 [include]
 	path = ~/.config/git/config.local

@@ -19,11 +19,11 @@ describe("selectComponents", () => {
   test("picks each machine's own components", async () => {
     const onPerlica = (await select(perlica)).names
     const onTsuzuri = (await select(tsuzuri)).names
-    expect(onPerlica).toContain("yubikey")
+    expect(onPerlica).toContain("homebrew")
     expect(onPerlica).not.toContain("t3code")
     expect(onTsuzuri).toContain("t3code")
     expect(onTsuzuri).not.toContain("homebrew")
-    expect((await select({ os: "darwin", hostname: "another-mac" })).names).not.toContain("yubikey")
+    expect((await select({ os: "debian", hostname: "another-vm" })).names).not.toContain("t3code")
   })
 
   test("keeps run order and spacing-tolerant names for --only", async () => {

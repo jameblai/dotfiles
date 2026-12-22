@@ -10,7 +10,6 @@ import { rexServer, rexTheme } from "./rex.ts"
 import { bun, claudeCode, grok, pi, vitePlus } from "./self-updating-tools.ts"
 import { t3code } from "./t3code.ts"
 import { antigravity, codex, opencode } from "./themed-tools.ts"
-import { yubikey } from "./yubikey.ts"
 
 const updateOf = (component: { readonly update?: (request: "named" | "everything") => Step; readonly install: Step }) =>
   component.update?.("everything") ?? component.install
@@ -338,17 +337,6 @@ describe("services on tsuzuri", () => {
 })
 
 describe("perlica", () => {
-  test("the YubiKey setup uses private files and settles after one run", async () => {
-    using machine = makeTestMachine(perlica)
-    machine.program("gpgconf")
-    await machine.run(yubikey.install)
-    await machine.run(yubikey.install)
-    expect(statSync(`${machine.info.home}/.gnupg`).mode & 0o777).toBe(0o700)
-    expect(machine.calls()).toEqual(["gpgconf --kill gpg-agent scdaemon"])
-    expect(machine.read("home/.config/git/config.local").match(/path = /gu)).toHaveLength(1)
-    expect((await machine.run(yubikey.check)).every((result) => result.status === "passed")).toBe(true)
-  })
-
   test("the Rex theme is recognized in the app's own settings", async () => {
     using machine = makeTestMachine(perlica)
     const rex = "home/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
