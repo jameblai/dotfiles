@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "browse": {
+      "command": "~/.local/bin/browse",
+      "args": ["mcp"],
+      "description": "Drive the user's Helium browser with their logins: open tabs, read, click, fill, screenshot, capture network"
+    }
+  }
+}

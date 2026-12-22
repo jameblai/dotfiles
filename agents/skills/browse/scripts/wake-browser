@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Load the Helium profile that holds the browse extension, without opening a
+# window or taking focus, then wait until the extension reconnects to the
+# relay. The extension only runs while its profile is loaded.
+#
+# Usage: wake-browser [profile-name]   (default: Browse)
+# Keep compatible with bash 3.2 (macOS /bin/bash).
+set -euo pipefail
+
+profile_name=${1:-Browse}
+local_state="$HOME/Library/Application Support/net.imput.helium/Local State"
+browse="$HOME/.local/bin/browse"
+
+if [[ "$(uname)" != Darwin ]]; then
+  echo "wake-browser: Helium runs on perlica, not here. Ask the user to open the '$profile_name' Helium profile." >&2
+  exit 1
+fi
+
+if "$browse" status --json | jq -e .connected >/dev/null; then
+  echo "browse: already connected"
+  exit 0
+fi
+
+profile_dir=$(jq -r --arg name "$profile_name" \
+  '.profile.info_cache | to_entries[] | select(.value.name == $name) | .key' \
+  "$local_state" | head -n 1)
+if [[ -z "$profile_dir" ]]; then
+  echo "wake-browser: no Helium profile named '$profile_name'" >&2
+  exit 1
+fi
+
+# -n passes the flags even when Helium is already running; the new process
+# forwards them to the running instance. --no-startup-window loads the profile
+# without a window, so Helium never comes to the front. Agents' tabs still
+# open in background windows, and the profile stays loaded without one.
+open -g -na Helium --args --profile-directory="$profile_dir" --no-startup-window
+
+for _ in $(seq 1 30); do
+  if "$browse" status --json | jq -e .connected >/dev/null; then
+    echo "browse: connected (Helium profile '$profile_name', $profile_dir)"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "wake-browser: opened '$profile_name' but the extension did not connect within 30s. Run 'browse status'." >&2
+exit 1

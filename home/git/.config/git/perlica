@@ -1,0 +1,19 @@
+# Perlica signs tags with the GPG key on its YubiKey (touch policy: cached).
+# Commits aren't signed: PRs are squash-merged, and GitHub signs the result.
+# Older commits signed with the FIDO2 SSH key still verify via gpg.ssh.
+# Pin Homebrew's tools so GUI git apps find them; macOS's /usr/bin/ssh is
+# built without security-key support.
+[user]
+    signingKey = CCF78362FA584954F35E46669C8500FA35776C25!
+[commit]
+    gpgSign = false
+[tag]
+    gpgSign = true
+[gpg]
+    format = openpgp
+    program = /opt/homebrew/bin/gpg
+[gpg "ssh"]
+    program = /opt/homebrew/bin/ssh-keygen
+    allowedSignersFile = ~/.gitallowedsigners
+[core]
+    sshCommand = /opt/homebrew/bin/ssh

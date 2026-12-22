@@ -1,0 +1,87 @@
+# perlica. Install with: dot init --only packages
+# Claude Code, Codex, Antigravity CLI, Grok CLI, OpenCode, Vite+, Pi and Rust install outside Homebrew, as
+# dot components (dot/lib/components), so they can update themselves.
+
+tap "anomalyco/tap"
+
+brew "actionlint"
+brew "age"
+brew "basedpyright"
+brew "bat"
+brew "btop"
+brew "bun"
+brew "cloc"
+brew "cmake"
+brew "coreutils"
+brew "eza"
+brew "fastfetch"
+brew "fd"
+brew "ffmpeg"
+brew "fish"
+brew "forgejo-cli"
+brew "fzf"
+brew "gh"
+brew "git"
+brew "gnupg"
+brew "hunk"
+brew "imagemagick"
+brew "jq"
+brew "mas"
+brew "neovim"
+brew "openssh"
+brew "pandoc"
+brew "pinentry-mac"
+brew "poppler"
+brew "python"
+brew "ripgrep"
+brew "shellcheck"
+brew "sops"
+brew "starship"
+brew "stow"
+brew "tmux"
+brew "tokei"
+brew "tree"
+brew "tree-sitter-cli"
+brew "uv"
+brew "ykman"
+brew "zoxide"
+
+cask "1password"
+cask "affinity-designer"
+cask "affinity-photo"
+cask "affinity-publisher"
+cask "chatgpt"
+cask "claude"
+cask "claude-duet"
+cask "cleanshot"
+cask "discord"
+cask "dropbox"
+cask "figma"
+cask "font-inter"
+cask "font-symbols-only-nerd-font"
+cask "getoutline"
+cask "grok-bot"
+cask "helium-browser"
+cask "anomalyco/tap/hex"
+cask "jellyfin-media-player"
+cask "linearmouse"
+cask "paper-design"
+cask "raycast"
+cask "spotify"
+cask "t3-code"
+cask "tailscale-app"
+cask "yubico-authenticator"
+cask "zotero"
+
+# App Store. Sign in to the App Store first; mas can't buy paid apps.
+mas "1Password for Safari", id: 1569813296
+mas "Amphetamine", id: 937984704
+mas "Compressor", id: 6746516157
+mas "Final Cut Pro", id: 1631624924
+mas "GarageBand", id: 682658836
+mas "iMovie", id: 408981434
+mas "Infuse", id: 1136220934
+mas "Keynote", id: 409183694
+mas "Numbers", id: 409203825
+mas "Pages", id: 409201541
+mas "Xcode", id: 497799835

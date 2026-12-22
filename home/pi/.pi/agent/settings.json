@@ -1,0 +1,27 @@
+{
+  "lastChangelogVersion": "1.11.0",
+  "packages": [
+    "ssh://git@git.blair.nz/jamesblair/pi-claude-cli.git",
+    "git:github.com/dmmulroy/pi-web-tools",
+    "npm:@plannotator/pi-extension"
+  ],
+  "defaultProvider": "pi-claude-cli",
+  "defaultModel": "claude-opus-5-6",
+  "theme": "catppuccin-macchiato",
+  "editorPaddingX": 1,
+  "notices": {
+    "cacheMisses": true
+  },
+  "steeringMode": "all",
+  "followUpMode": "all",
+  "treeFilterMode": "no-tools",
+  "radiusIntroShown": true,
+  "enabledModels": [
+    "pi-claude-cli/claude-opus-5-6",
+    "pi-claude-cli/claude-sonnet-5-6",
+    "openai-codex/gpt-6.3-astra",
+    "openai-codex/gpt-6.2-sol",
+    "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/deepseek-v4.1-flash-fast"
+  ]
+}

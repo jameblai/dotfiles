@@ -1,0 +1,2 @@
+# npm dependencies are only for checking the extension in the checkout.
+^node_modules$

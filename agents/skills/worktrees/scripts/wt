@@ -1,0 +1,468 @@
+#!/usr/bin/env bash
+# Keep compatible with bash 3.2 (macOS /bin/bash).
+set -euo pipefail
+
+REMOTE=origin
+SETUP_GUIDE="$HOME/.agents/skills/worktrees/references/bare-root.md"
+
+usage() {
+  cat <<'USAGE'
+Usage: wt <command> [options]
+
+Manage linked worktrees in a .bare repository root:
+  <root>/.bare      shared bare repository
+  <root>/.git       file containing "gitdir: ./.bare"
+  <root>/<dir>      one linked worktree per branch
+  <root>/.worktree/ optional setup config (copy, setup)
+
+Commands:
+  new <branch> [--base <rev>] [--dir <name>] [--json]
+      Fetch origin, then check out <branch> into <root>/<dir>.
+      Uses the local branch if it exists (never moved), else tracks
+      origin/<branch>, else creates <branch> from --base (default
+      origin/HEAD). <dir> defaults to the branch with "/" turned into "-".
+      Running it again for the same dir and branch reports created: false.
+  ls [--json]
+      List worktrees with branch, clean/dirty state, and flags.
+  rm <dir> [--delete-branch] [--json]
+      Remove a clean, unlocked worktree you are not inside. With
+      --delete-branch, also run "git branch -d" (unmerged branches are kept).
+  path [<dir>]
+      Print the absolute path of <dir>, or of the root when omitted.
+  fetch
+      Run "git fetch --prune origin" at the root.
+  prune [--yes]
+      Show stale worktree registrations; prune them only with --yes.
+
+Run from the root or from inside any of its worktrees.
+USAGE
+}
+
+die() {
+  echo "wt: $*" >&2
+  exit 1
+}
+
+usage_error() {
+  echo "wt: $*" >&2
+  echo "Run 'wt --help' for usage." >&2
+  exit 2
+}
+
+need_value() {
+  [[ $# -ge 2 && -n "$2" ]] || usage_error "$1 needs a value"
+}
+
+find_root() {
+  local common_dir
+  common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
+    die "not inside a Git repository. Set up a .bare root first: see $SETUP_GUIDE"
+  if [[ "$(basename "$common_dir")" != ".bare" ]]; then
+    die "$common_dir is not a .bare repository root. Convert the repository first: see $SETUP_GUIDE"
+  fi
+  root=$(cd "$(dirname "$common_dir")" && pwd -P)
+  [[ "$(git -C "$root" rev-parse --is-bare-repository 2>/dev/null)" == "true" ]] ||
+    die "$root/.bare is not a bare repository: see $SETUP_GUIDE"
+}
+
+has_remote() {
+  git -C "$root" remote get-url "$REMOTE" >/dev/null 2>&1
+}
+
+ref_exists() {
+  git -C "$root" show-ref --verify --quiet "$1"
+}
+
+default_base() {
+  local head
+  if head=$(git -C "$root" symbolic-ref --quiet --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null); then
+    echo "$head"
+    return
+  fi
+  local candidate
+  for candidate in "remotes/$REMOTE/main" "remotes/$REMOTE/master" "heads/main" "heads/master"; do
+    if ref_exists "refs/$candidate"; then
+      echo "${candidate#*/}"
+      return
+    fi
+  done
+  return 1
+}
+
+strip_trailing_slashes() {
+  local value=$1
+  while [[ "$value" == ?*/ ]]; do value=${value%/}; done
+  printf '%s' "$value"
+}
+
+check_dir_name() {
+  case "$1" in
+    "" | . | .. | */* | .*)
+      usage_error "dir must be one folder name that does not start with '.': '$1'"
+      ;;
+  esac
+}
+
+# Fields are separated by \x1f: read collapses empty fields between tabs.
+list_records() {
+  local line path="" head="" branch="" detached="" locked="" prunable="" bare=""
+  while IFS= read -r -d '' line; do
+    if [[ -z "$line" ]]; then
+      if [[ -n "$path" && -z "$bare" ]]; then
+        printf '%s\037%s\037%s\037%s\037%s\037%s\n' "$path" "$head" "$branch" "$detached" "$locked" "$prunable"
+      fi
+      path="" head="" branch="" detached="" locked="" prunable="" bare=""
+      continue
+    fi
+    case "$line" in
+      "worktree "*) path=${line#worktree } ;;
+      "HEAD "*) head=${line#HEAD } ;;
+      "branch "*) branch=${line#branch refs/heads/} ;;
+      detached) detached=1 ;;
+      bare) bare=1 ;;
+      locked | "locked "*) locked=1 ;;
+      prunable | "prunable "*) prunable=1 ;;
+    esac
+  done < <(git -C "$root" worktree list --porcelain -z)
+}
+
+change_count() {
+  local output
+  output=$(git -C "$1" status --porcelain=v1 --untracked-files=normal 2>/dev/null) || return 1
+  if [[ -z "$output" ]]; then
+    echo 0
+  else
+    printf '%s\n' "$output" | wc -l | tr -d ' '
+  fi
+}
+
+current_dir() {
+  pwd -P
+}
+
+is_current() {
+  local target cwd
+  target=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+  cwd=$(current_dir)
+  [[ "$cwd" == "$target" || "$cwd" == "$target"/* ]]
+}
+
+find_record() {
+  local want="$root/$1" path _head branch _detached locked prunable
+  while IFS=$'\037' read -r path _head branch _detached locked prunable; do
+    if [[ "$path" == "$want" ]]; then
+      rec_path=$path rec_branch=$branch rec_locked=$locked rec_prunable=$prunable
+      return 0
+    fi
+  done < <(list_records)
+  return 1
+}
+
+behind_count() {
+  local branch=$1 upstream
+  if upstream=$(git -C "$root" rev-parse --abbrev-ref --symbolic-full-name "$branch@{upstream}" 2>/dev/null); then
+    :
+  elif ref_exists "refs/remotes/$REMOTE/$branch"; then
+    upstream="$REMOTE/$branch"
+  else
+    echo null
+    return
+  fi
+  git -C "$root" rev-list --count "$branch..$upstream" 2>/dev/null || echo null
+}
+
+glob_in() {
+  (
+    cd "$1" || exit 0
+    shopt -s nullglob
+    local IFS=$'\n' match
+    # shellcheck disable=SC2086 # the pattern must glob
+    for match in $2; do printf '%s\n' "$match"; done
+  )
+}
+
+copy_setup_files() {
+  local target=$1 list="$root/.worktree/copy" source="" base_dir pattern file
+  [[ -f "$list" ]] || return 0
+
+  base_dir=$(default_base 2>/dev/null || echo main)
+  base_dir=${base_dir#"$REMOTE"/}
+  if [[ -d "$root/$base_dir" ]]; then
+    source="$root/$base_dir"
+  elif source=$(git rev-parse --show-toplevel 2>/dev/null) && [[ "$source" != "$target" ]]; then
+    :
+  else
+    echo "wt: no source worktree to copy files from; skipping .worktree/copy" >&2
+    return 0
+  fi
+
+  echo "Copying files from $source" >&2
+  while IFS= read -r pattern || [[ -n "$pattern" ]]; do
+    case "$pattern" in "" | "#"*) continue ;; esac
+    while IFS= read -r file; do
+      [[ -e "$source/$file" && ! -e "$target/$file" ]] || continue
+      mkdir -p "$target/$(dirname "$file")"
+      cp -Rp "$source/$file" "$target/$file"
+      echo "  $file" >&2
+    done < <(glob_in "$source" "$pattern")
+  done <"$list"
+}
+
+run_setup_script() {
+  local target=$1 script="$root/.worktree/setup"
+  if [[ ! -e "$script" ]]; then
+    echo none
+    return
+  fi
+  if [[ ! -x "$script" ]]; then
+    echo "wt: $script is not executable" >&2
+    echo failed
+    return
+  fi
+  echo "Running $script" >&2
+  if (cd "$target" && WT_ROOT="$root" WT_PATH="$target" "$script") >&2; then
+    echo ok
+  else
+    echo "wt: setup failed in $target" >&2
+    echo failed
+  fi
+}
+
+cmd_new() {
+  local branch="" base="" dir="" json=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --base) need_value "$@"; base=$2; shift 2 ;;
+      --dir) need_value "$@"; dir=$(strip_trailing_slashes "$2"); shift 2 ;;
+      --json) json=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      -*) usage_error "unknown option for new: $1" ;;
+      *)
+        [[ -z "$branch" ]] || usage_error "new takes one branch"
+        branch=$1
+        shift
+        ;;
+    esac
+  done
+  [[ -n "$branch" ]] || usage_error "new needs a branch"
+  git check-ref-format --branch "$branch" >/dev/null 2>&1 || usage_error "invalid branch name: $branch"
+  [[ -n "$dir" ]] || dir=${branch//\//-}
+  check_dir_name "$dir"
+  find_root
+
+  local path="$root/$dir" created=true source behind=null setup=none
+  if has_remote; then
+    echo "Fetching $REMOTE..." >&2
+    git -C "$root" fetch --prune "$REMOTE" >&2 || echo "wt: fetch failed; continuing with local refs" >&2
+  fi
+
+  if [[ -e "$path" ]]; then
+    if find_record "$dir" && [[ "$rec_branch" == "$branch" ]]; then
+      created=false source=existing base=""
+      behind=$(behind_count "$branch")
+    else
+      die "$path already exists and is not a worktree for $branch"
+    fi
+  elif ref_exists "refs/heads/$branch"; then
+    source=local base=""
+    git -C "$root" worktree add -- "$path" "$branch" >&2
+    behind=$(behind_count "$branch")
+  elif has_remote && ref_exists "refs/remotes/$REMOTE/$branch"; then
+    source=remote base="$REMOTE/$branch"
+    git -C "$root" worktree add --track -b "$branch" -- "$path" "$REMOTE/$branch" >&2
+    behind=0
+  else
+    source=new
+    if [[ -z "$base" ]]; then
+      base=$(default_base) || die "no default base found (origin/HEAD, main, master); pass --base"
+    fi
+    git -C "$root" rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
+      die "base does not resolve to a commit: $base"
+    git -C "$root" worktree add --no-track -b "$branch" -- "$path" "$base" >&2
+  fi
+
+  if [[ "$created" == true ]]; then
+    copy_setup_files "$path"
+    setup=$(run_setup_script "$path")
+  fi
+
+  if [[ -n "$json" ]]; then
+    jq -n \
+      --arg path "$path" --arg dir "$dir" --arg branch "$branch" --arg base "$base" \
+      --arg source "$source" --argjson created "$created" --argjson behind "$behind" \
+      --arg setup "$setup" \
+      '{path: $path, dir: $dir, branch: $branch, base: (if $base == "" then null else $base end),
+        source: $source, created: $created, behind: $behind, setup: $setup}'
+  else
+    [[ "$behind" == null || "$behind" == 0 ]] || echo "wt: $branch is $behind commit(s) behind its remote" >&2
+    echo "$path"
+  fi
+  [[ "$setup" != failed ]]
+}
+
+cmd_ls() {
+  local json=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --json) json=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage_error "unknown argument for ls: $1" ;;
+    esac
+  done
+  find_root
+
+  local path head branch detached locked prunable dir status changes current
+  local objects=""
+  while IFS=$'\037' read -r path head branch detached locked prunable; do
+    dir=${path#"$root"/}
+    changes=null current=false
+    if [[ -n "$prunable" || ! -d "$path" ]]; then
+      status=missing
+    elif changes=$(change_count "$path"); then
+      if [[ "$changes" == 0 ]]; then status=clean; else status=dirty; fi
+    else
+      status=unavailable changes=null
+    fi
+    if [[ -d "$path" ]] && is_current "$path"; then current=true; fi
+    objects+=$(jq -cn \
+      --arg dir "$dir" --arg path "$path" --arg head "$head" --arg branch "$branch" \
+      --arg status "$status" --argjson changes "$changes" --argjson current "$current" \
+      --arg detached "$detached" --arg locked "$locked" --arg prunable "$prunable" \
+      '{dir: $dir, path: $path, branch: (if $branch == "" then null else $branch end),
+        head: $head, status: $status, changes: $changes, current: $current,
+        detached: ($detached != ""), locked: ($locked != ""), prunable: ($prunable != "")}')
+    objects+=$'\n'
+  done < <(list_records)
+
+  if [[ -n "$json" ]]; then
+    printf '%s' "$objects" | jq -s '.'
+  else
+    printf '%s' "$objects" | jq -rs '
+      def state: if .status == "dirty" then "dirty(\(.changes))" else .status end;
+      def flags: [if .current then "current" else empty end, if .locked then "locked" else empty end,
+                  if .prunable then "stale" else empty end] | join(",") | if . == "" then "-" else . end;
+      (["DIR", "BRANCH", "STATE", "FLAGS"] | @tsv),
+      (.[] | [.dir, (.branch // "(detached \(.head[0:7]))"), state, flags] | @tsv)' |
+      column -t -s $'\t'
+  fi
+}
+
+cmd_rm() {
+  local dir="" delete_branch="" json=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --delete-branch) delete_branch=1; shift ;;
+      --json) json=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      -*) usage_error "unknown option for rm: $1" ;;
+      *)
+        [[ -z "$dir" ]] || usage_error "rm takes one dir"
+        dir=$(strip_trailing_slashes "$1")
+        shift
+        ;;
+    esac
+  done
+  [[ -n "$dir" ]] || usage_error "rm needs a dir"
+  check_dir_name "$dir"
+  find_root
+
+  find_record "$dir" || die "no worktree named $dir under $root (see 'wt ls')"
+  [[ -z "$rec_prunable" && -d "$rec_path" ]] ||
+    die "$rec_path is missing; run 'wt prune' to clear stale registrations"
+  ! is_current "$rec_path" || die "you are inside $rec_path; run wt rm from another worktree"
+  [[ -z "$rec_locked" ]] || die "$rec_path is locked; unlock it with 'git worktree unlock' first"
+  local changes
+  changes=$(change_count "$rec_path") || die "cannot read status of $rec_path"
+  [[ "$changes" == 0 ]] ||
+    die "$rec_path has $changes uncommitted change(s); commit, stash, or discard them first"
+
+  git -C "$root" worktree remove -- "$rec_path" >&2
+
+  local branch_result=kept branch_message=""
+  if [[ -n "$delete_branch" && -n "$rec_branch" ]]; then
+    if branch_message=$(git -C "$root" branch -d -- "$rec_branch" 2>&1); then
+      branch_result=deleted
+    else
+      branch_result=retained
+    fi
+  fi
+
+  if [[ -n "$json" ]]; then
+    jq -n --arg removed "$rec_path" --arg branch "$rec_branch" --arg result "$branch_result" \
+      --arg message "$branch_message" \
+      '{removed: $removed, branch: (if $branch == "" then null else $branch end),
+        branchResult: $result, branchMessage: (if $result == "retained" then $message else null end)}'
+  else
+    echo "Removed $rec_path"
+    case "$branch_result" in
+      deleted) echo "Deleted branch $rec_branch" ;;
+      retained) echo "wt: kept branch $rec_branch: $branch_message" >&2 ;;
+    esac
+  fi
+}
+
+cmd_path() {
+  [[ $# -le 1 ]] || usage_error "path takes at most one dir"
+  case "${1:-}" in -h | --help) usage; exit 0 ;; esac
+  find_root
+  if [[ $# -eq 0 ]]; then
+    echo "$root"
+    return
+  fi
+  local dir
+  dir=$(strip_trailing_slashes "$1")
+  check_dir_name "$dir"
+  find_record "$dir" || die "no worktree named $dir under $root (see 'wt ls')"
+  echo "$rec_path"
+}
+
+cmd_fetch() {
+  [[ $# -eq 0 ]] || usage_error "fetch takes no arguments"
+  find_root
+  has_remote || die "$root has no $REMOTE remote"
+  git -C "$root" fetch --prune "$REMOTE"
+}
+
+cmd_prune() {
+  local yes=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --yes) yes=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage_error "unknown argument for prune: $1" ;;
+    esac
+  done
+  find_root
+  local stale
+  stale=$(git -C "$root" worktree prune --dry-run --verbose 2>&1)
+  if [[ -z "$stale" ]]; then
+    echo "No stale worktrees."
+    return
+  fi
+  echo "$stale"
+  if [[ -n "$yes" ]]; then
+    git -C "$root" worktree prune --verbose >/dev/null 2>&1
+    echo "Pruned."
+  else
+    echo "Run 'wt prune --yes' to prune these."
+  fi
+}
+
+main() {
+  command -v jq >/dev/null 2>&1 || die "jq is required"
+  [[ $# -gt 0 ]] || { usage; exit 2; }
+  local command=$1
+  shift
+  case "$command" in
+    new) cmd_new "$@" ;;
+    ls) cmd_ls "$@" ;;
+    rm) cmd_rm "$@" ;;
+    path) cmd_path "$@" ;;
+    fetch) cmd_fetch "$@" ;;
+    prune) cmd_prune "$@" ;;
+    -h | --help | help) usage ;;
+    *) usage_error "unknown command: $command" ;;
+  esac
+}
+
+main "$@"

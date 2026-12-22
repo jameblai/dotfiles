@@ -1,0 +1,14 @@
+{
+  "name": "pi-git-browse-extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && node --test src/*.test.ts"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  }
+}

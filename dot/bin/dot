@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# dot: set up, update and check this machine from the dotfiles. This file only finds Bun and
+# installs dot's dependencies; the program is dot/lib/main.ts.
+set -euo pipefail
+
+# Follow links (stow puts one in ~/.local/bin) back to this file.
+source="${BASH_SOURCE[0]}"
+while [[ -L "$source" ]]; do
+  directory="$(cd -P "$(dirname "$source")" && pwd)"
+  source="$(readlink "$source")"
+  [[ "$source" == /* ]] || source="$directory/$source"
+done
+root="$(cd -P "$(dirname "$source")/.." && pwd)"
+
+# A script or service may start dot without the usual shell config.
+export PATH="$PATH:$HOME/.bun/bin:/opt/homebrew/bin:$HOME/.vite-plus/bin:$HOME/.local/share/vite-plus/bin"
+if ! command -v bun >/dev/null 2>&1; then
+  echo "dot needs Bun, which is not installed. Run: $(dirname "$root")/scripts/install.sh" >&2
+  exit 1
+fi
+
+# Bun reads .env and bunfig.toml from the current directory, which could belong to any
+# project. dot never uses the caller's directory, so start in its own.
+cd "$root"
+
+installed="node_modules/.dot-lockfile"
+if ! cmp -s bun.lock "$installed"; then
+  bun install --frozen-lockfile --silent >&2
+  cp bun.lock "$installed"
+fi
+
+exec bun --no-env-file lib/main.ts "$@"

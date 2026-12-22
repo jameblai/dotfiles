@@ -1,0 +1,33 @@
+# Not here, because Debian's version is too old or missing: neovim (needs
+# 0.11+), gh (GitHub's apt repo), Docker (Docker's apt repo), Claude Code, Codex,
+# Antigravity CLI, Grok CLI, OpenCode, Vite+, Pi, Rust, bun, uv, hunk, forgejo-cli, actionlint, basedpyright, T3 Code. Those are dot
+# components (dot/lib/components).
+bat
+btop
+build-essential
+cloc
+cmake
+curl
+eza
+fastfetch
+fd-find
+ffmpeg
+fish
+fzf
+git
+imagemagick
+jq
+pandoc
+poppler-utils
+python3
+ripgrep
+shellcheck
+starship
+stow
+tmux
+tokei
+tree
+tree-sitter-cli
+unzip
+zoxide
+zram-tools

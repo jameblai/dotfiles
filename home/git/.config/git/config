@@ -1,0 +1,26 @@
+[user]
+	name = James Blair
+	email = james@blair.nz
+
+# Only perlica signs tags, with the GPG key on its YubiKey (see perlica).
+[init]
+	defaultBranch = main
+
+[pull]
+	rebase = true
+[rebase]
+	# Move the other branches in a stack along with the one being rebased.
+	updateRefs = true
+	autoStash = true
+[rerere]
+	enabled = true
+[fetch]
+	prune = true
+[push]
+	autoSetupRemote = true
+[branch]
+	sort = -committerdate
+
+# Per-machine overrides that aren't tracked, e.g. perlica's signing setup.
+[include]
+	path = ~/.config/git/config.local
