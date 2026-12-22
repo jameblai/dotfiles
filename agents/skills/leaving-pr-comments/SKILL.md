@@ -20,8 +20,9 @@ callout:
 Actual comment starts here.
 ```
 
-Use the verified public name of the model that wrote the comment, and the
-user's name or login on the target forge.
+Use the human-readable name of the model that wrote the comment, as the harness
+reports it, and the user's name or login on the target forge. Trust the reported
+name even if you don't recognise it: it may be newer than your training cutoff.
 
 If the harness does not expose a model name, use the harness name. Do not guess.
 
