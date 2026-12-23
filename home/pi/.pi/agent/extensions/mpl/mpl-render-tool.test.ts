@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
 import { mplChartGuide } from "./mpl-chart-guide.ts";
 import type { MplChartSpec } from "./mpl-chart-spec.ts";
@@ -40,13 +41,77 @@ test("pi loads the extension and offers the tool to codemode scripts", async () 
   assert.equal(extensions[0]?.tools.get("mpl_render")?.definition.exposure, "codemode");
 });
 
-test("returns the chart as an image and a file named after it, at twice the figure size", async () => {
+test("returns the chart as an image and a file named after it", async () => {
   const { image, pngPath, svgPath } = await drawChart([["plot", [[1, 2, 3]]]], { name: "Latency by region!" });
   assert.equal(pngPath, join(directory, "latency-by-region-20260102-030405006.png"));
   assert.equal(svgPath, undefined);
   const png = readFileSync(pngPath);
   assert.equal(image.data, png.toString("base64"));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1440, 840]);
+});
+
+/** Distances from the background to the first other pixel, as left, top, right, bottom. */
+function measureMargins(pngPath: string): number[] {
+  const png = readFileSync(pngPath);
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const idat: Buffer[] = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT") idat.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  }
+  const data = inflateSync(Buffer.concat(idat));
+  const stride = width * 4;
+  const pixels = Buffer.alloc(stride * height);
+  const paeth = (a: number, b: number, c: number) => {
+    const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  for (let y = 0; y < height; y++) {
+    const filter = data[y * (stride + 1)];
+    for (let i = 0; i < stride; i++) {
+      const at = y * stride + i;
+      const a = i < 4 ? 0 : pixels[at - 4] ?? 0;
+      const b = y === 0 ? 0 : pixels[at - stride] ?? 0;
+      const c = i < 4 || y === 0 ? 0 : pixels[at - stride - 4] ?? 0;
+      const predicted = [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter ?? 0] ?? 0;
+      pixels[at] = ((data[y * (stride + 1) + 1 + i] ?? 0) + predicted) & 255;
+      if (pixels[at] !== pixels[i % 4]) {
+        const x = i >> 2;
+        [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), y + 1];
+      }
+    }
+  }
+  return [left, top, width - right, height - bottom];
+}
+
+test("every chart has exactly half an inch around what was drawn", async () => {
+  const bars = [["barh", [["a", "long name"], [3, 7]]], ["text", [7.1, 1, "$7 (70%)"]], ["set_xlim", [0, 9]], ["set_title", ["Cost"]]];
+  const cases: [MplChartSpec["calls"], Omit<MplChartSpec, "calls">][] = [
+    [bars, {}],
+    [bars, { theme: "latte", scale: 3 }],
+    [[...bars, ["fig.suptitle", ["All"]], ["fig.supylabel", ["y"]]], { grid: { rows: 2, cols: 2 } }],
+    [[...bars, ["fig.subplots_adjust", [], { left: 0.3, right: 0.8, bottom: 0.4 }]], {}],
+    [[["pie", [[1, 2]]]], { scale: 1 }],
+  ];
+  for (const [calls, options] of cases) {
+    const { pngPath, warnings } = await drawChart(calls, options);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(measureMargins(pngPath), Array(4).fill(50 * (options.scale ?? 2)));
+  }
+});
+
+test("the SVG shows the same area as the PNG, background included", async () => {
+  const { pngPath, svgPath = "" } = await drawChart([["plot", [[1, 2, 3]]]], { svg: true });
+  const png = readFileSync(pngPath);
+  const [width, height] = [png.readUInt32BE(16) / 2, png.readUInt32BE(20) / 2];
+  const [, x, y] = /viewBox="(\S+) (\S+) /u.exec(readFileSync(svgPath, "utf8")) ?? [];
+  const svg = readFileSync(svgPath, "utf8");
+  assert.ok(svg.includes(`width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}"`));
+  assert.ok(svg.includes(`<rect x="${x}" y="${y}" width="${width}" height="${height}"`));
+});
+
+test("warns when something runs off the figure", async () => {
+  const { warnings } = await drawChart([["barh", [["a"], [1]]], ["text", [1, 0, "a label far too long to fit beside its bar"]]]);
+  assert.match(warnings.join(), /may be cut off/u);
 });
 
 test("draws in Catppuccin Macchiato", async () => {

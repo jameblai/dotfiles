@@ -3,6 +3,7 @@ import { allColormaps } from "mpl/colormaps/all";
 import { allColormapRgba } from "mpl/colormaps/all.rgba";
 import { allFonts } from "mpl/fonts/all";
 import { readFileSync } from "node:fs";
+import { cropMplFigure } from "./crop-mpl-figure.ts";
 import { MplFigureRejected } from "./mpl-chart-errors.ts";
 import type { MplCallRejected } from "./mpl-chart-errors.ts";
 import type { MplChartSpec } from "./mpl-chart-spec.ts";
@@ -56,8 +57,14 @@ function readMplChartTheme(name: string): MplChartTheme {
 const toMplColor = (value: unknown): unknown =>
   typeof value === "string" && /^[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(value) ? `#${value}` : value;
 
-/** tight_layout pads in font sizes: half an inch around the chart at 9pt, and matplotlib's default gap between subplots. */
+/**
+ * tight_layout pads in font sizes: half an inch around the chart at 9pt, and matplotlib's default gap between subplots.
+ * cropMplFigure sets the final margin. This one is room for text, which tight_layout ignores.
+ */
 const evenMarginPads = { pad: 4, h_pad: 1.08, w_pad: 1.08 };
+
+const edgeWarning = "Something reaches the edge of the figure and may be cut off. " +
+  "Make room for it, such as with set_xlim or set_ylim for text beside bars, and render the chart again.";
 
 /**
  * Creates the function that draws charts in Catppuccin, after giving mpl its fonts and colormaps.
@@ -85,8 +92,9 @@ export function createMplChartRenderer(): MplChartRenderer {
       if (figure instanceof Error) return figure;
       try {
         if (!laysOutFigure) figure.tight_layout(hasFigureLabel ? {} : evenMarginPads);
-        const png = figure.toPNGSync({ scale: spec.scale ?? 2 });
-        return { png, ...(spec.svg && { svg: figure.toSVG() }), warnings };
+        const { png, cropSvg, touchesEdge } = cropMplFigure(figure, spec.scale ?? 2);
+        if (touchesEdge) warnings.push(edgeWarning);
+        return { png, ...(spec.svg && { svg: cropSvg(figure.toSVG()) }), warnings };
       } catch (cause) {
         return new MplFigureRejected("draw-figure", cause);
       }

@@ -10,9 +10,11 @@ Spec: { calls, theme?, rc?, grid?, scale?, svg?, name? }
 - Values: null or NaN in a list is a gap in the data. {"$transform": "axes"} is ax.transAxes. {"$rc": key} is the theme's rcParams[key].
 - theme: leave it out for macchiato, the user's dark theme. Pass "latte", the light one, only when the user says the chart will be printed or asks for a light background. A report, write-up or dashboard alone is not a reason.
 - rc overrides rc keys, such as { "figure.figsize": [9, 4] }. It takes plain values, not {"$rc": key}. The default size is 7.2 x 4.2 inches.
-- scale: PNG pixel multiplier from 0.25 to 4. The default 2 gives 1440x840; use 3 for print.
+- scale: PNG pixel multiplier from 0.25 to 4. The default 2 gives about 1440x840; use 3 for print.
 - svg: true also writes an SVG. Files go to ~/.pi/agent/charts/. Copy one from there when the user wants it elsewhere.
-- tight_layout runs last, with an even margin of about half an inch on every side, unless the calls include fig.tight_layout or fig.subplots_adjust. Leave both out so that charts keep that margin. fig.suptitle, fig.supxlabel and fig.supylabel sit at the figure's edge and get a thin margin instead, so prefer set_title for a single chart. tight_layout leaves room for fig.suptitle, so don't pass a rect for it.
+- Margins: every image is cropped to what was drawn, plus exactly 0.5 inches on each side, whatever the layout. Don't set margins or crop the PNG yourself. The image size therefore differs a little from figure.figsize.
+- tight_layout runs last unless the calls include fig.tight_layout or fig.subplots_adjust. It leaves room for fig.suptitle, so don't pass a rect for it. It ignores text, so make room for value labels, such as ["set_xlim", [0, max * 1.2]] for labels beside bars. A warning says when something may be cut off.
+- To align the title with the tick labels instead of the Axes: ["set_title", [" "]] to keep its space, then ["fig.text", [0.5 / width, 1 - 0.5 / height, title], { ha: "left", va: "top", fontsize: 12, fontweight: "semibold" }] with the figsize in inches.
 
 Result: { image, pngPath, svgPath?, warnings }. Look at the image before you finish. A bad call rejects the render, and the error says what to fix. codemode then drops what that script passed to store(), so store a spec in an earlier script than the one that renders it.
 
