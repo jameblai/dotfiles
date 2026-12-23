@@ -30,7 +30,3 @@ dot package add ripgrep     # install a package and add it to the list
 - [mpl](https://github.com/ivarvong/mpl) (ISC): the charts in Pi, and parts of the extension that draws them
 - [Catppuccin](https://github.com/catppuccin) (MIT): the Macchiato and Latte themes
 - [catppuccin-claude-code](https://github.com/vishwajitsarnobat/catppuccin-claude-code) (MIT): the Claude Code theme
-
-## License
-
-My own work is under the [MIT License](LICENSE). It does not cover the projects credited above.
