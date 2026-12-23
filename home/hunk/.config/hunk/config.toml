@@ -1,8 +1,8 @@
 theme = "catppuccin-macchiato"
-mode = "unified"
-line_numbers = true
+mode = "auto"
+line_numbers = false
 wrap_lines = false
-hunk_headers = true
+hunk_headers = false
 menu_bar = true
 agent_notes = false
 copy_decorations = false
