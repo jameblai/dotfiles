@@ -3,6 +3,10 @@
     "browse": {
       "command": "browse",
       "args": ["mcp"]
+    },
+    "executor": {
+      "command": "executor",
+      "args": ["mcp"]
     }
   }
 }

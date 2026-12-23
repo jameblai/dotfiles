@@ -3,6 +3,7 @@
 # dot components (dot/lib/components), so they can update themselves.
 
 tap "anomalyco/tap"
+tap "usefulsoftwareco/tap"
 
 brew "actionlint"
 brew "age"
@@ -13,6 +14,7 @@ brew "bun"
 brew "cloc"
 brew "cmake"
 brew "coreutils"
+brew "usefulsoftwareco/tap/executor-beta"
 brew "eza"
 brew "fastfetch"
 brew "fd"
