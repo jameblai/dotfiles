@@ -12,7 +12,7 @@ Spec: { calls, theme?, rc?, grid?, scale?, svg?, name? }
 - rc overrides rc keys, such as { "figure.figsize": [9, 4] }. It takes plain values, not {"$rc": key}. The default size is 7.2 x 4.2 inches.
 - scale: PNG pixel multiplier from 0.25 to 4. The default 2 gives 1440x840; use 3 for print.
 - svg: true also writes an SVG. Files go to ~/.pi/agent/charts/. Copy one from there when the user wants it elsewhere.
-- tight_layout runs last unless the calls include fig.tight_layout or fig.subplots_adjust. It leaves room for fig.suptitle, so don't pass a rect for it.
+- tight_layout runs last, with an even margin of about half an inch on every side, unless the calls include fig.tight_layout or fig.subplots_adjust. Leave both out so that charts keep that margin. fig.suptitle, fig.supxlabel and fig.supylabel sit at the figure's edge and get a thin margin instead, so prefer set_title for a single chart. tight_layout leaves room for fig.suptitle, so don't pass a rect for it.
 
 Result: { image, pngPath, svgPath?, warnings }. Look at the image before you finish. A bad call rejects the render, and the error says what to fix. codemode then drops what that script passed to store(), so store a spec in an earlier script than the one that renders it.
 

@@ -56,6 +56,9 @@ function readMplChartTheme(name: string): MplChartTheme {
 const toMplColor = (value: unknown): unknown =>
   typeof value === "string" && /^[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(value) ? `#${value}` : value;
 
+/** tight_layout pads in font sizes: half an inch around the chart at 9pt, and matplotlib's default gap between subplots. */
+const evenMarginPads = { pad: 4, h_pad: 1.08, w_pad: 1.08 };
+
 /**
  * Creates the function that draws charts in Catppuccin, after giving mpl its fonts and colormaps.
  *
@@ -74,12 +77,14 @@ export function createMplChartRenderer(): MplChartRenderer {
     const theme = themes[spec.theme ?? "macchiato"];
     const rcValues = new Map([...theme.rcValues, ...Object.entries(spec.rc ?? {})].map(([key, value]) => [key, toMplColor(value)]));
     const laysOutFigure = spec.calls.some(([method]) => method === "fig.tight_layout" || method === "fig.subplots_adjust");
+    // mpl fixes these labels to the figure's edge, so a wide margin would only push the Axes away from them.
+    const hasFigureLabel = spec.calls.some(([method]) => method === "fig.suptitle" || method === "fig.supxlabel" || method === "fig.supylabel");
     const warnings: string[] = [];
     return collectMplWarnings(warnings, () => {
       const figure = replayMplCalls(spec, theme.style, rcValues);
       if (figure instanceof Error) return figure;
       try {
-        if (!laysOutFigure) figure.tight_layout();
+        if (!laysOutFigure) figure.tight_layout(hasFigureLabel ? {} : evenMarginPads);
         const png = figure.toPNGSync({ scale: spec.scale ?? 2 });
         return { png, ...(spec.svg && { svg: figure.toSVG() }), warnings };
       } catch (cause) {
