@@ -4,6 +4,7 @@ import { homebrew } from "./components/homebrew.ts"
 import { loginShell } from "./components/login-shell.ts"
 import { macosDefaults } from "./components/macos-defaults.ts"
 import { packages } from "./components/packages.ts"
+import { piMpl } from "./components/pi-mpl.ts"
 import { rexServer, rexTheme } from "./components/rex.ts"
 import { browse, bun, claudeCode, cuaDriver, grok, pi, rust, vitePlus } from "./components/self-updating-tools.ts"
 import { skills } from "./components/skills.ts"
@@ -44,6 +45,7 @@ export const componentRegistry: ReadonlyArray<Component> = [
   opencode, // uses npm from vite-plus
   codex,
   pi, // needs Node.js from vite-plus
+  piMpl, // needs npm from vite-plus
   browse,
   cuaDriver,
   btop,

@@ -1,2 +1,2 @@
-# npm dependencies are only for checking the extension in the checkout.
+# Pi follows the extension links into this repo, so it finds npm dependencies there.
 ^node_modules$

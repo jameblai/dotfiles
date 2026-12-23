@@ -27,7 +27,8 @@ dot package add ripgrep     # install a package and add it to the list
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack) (MIT): parts of `file-pr` and `leaving-pr-comments`
 - [humanlayer/skills](https://github.com/humanlayer/skills) (MIT): `show-me`
 - [modem-dev/skills](https://github.com/modem-dev/skills) (MIT): `write-discoverable-code`
-- [Catppuccin](https://github.com/catppuccin) (MIT): the Macchiato themes
+- [mpl](https://github.com/ivarvong/mpl) (ISC): the charts in Pi, and parts of the extension that draws them
+- [Catppuccin](https://github.com/catppuccin) (MIT): the Macchiato and Latte themes
 - [catppuccin-claude-code](https://github.com/vishwajitsarnobat/catppuccin-claude-code) (MIT): the Claude Code theme
 
 ## License

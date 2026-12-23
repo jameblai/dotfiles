@@ -1,0 +1,30 @@
+# Catppuccin Macchiato (https://catppuccin.com/palette) for charts.
+# Python's matplotlib reads this file too: plt.style.use(["path/to/catppuccin-layout.mplstyle", "path/to/catppuccin-macchiato.mplstyle"])
+# Colours: base 24273a, surface0 363a4f, surface1 494d64, surface2 5b6078, subtext0 a5adcb, subtext1 b8c0e0, text cad3f5
+
+figure.facecolor: 24273a
+axes.facecolor: 24273a
+savefig.facecolor: 24273a
+axes.edgecolor: 494d64
+grid.color: 363a4f
+text.color: cad3f5
+axes.titlecolor: cad3f5
+axes.labelcolor: a5adcb
+xtick.color: 5b6078
+ytick.color: 5b6078
+xtick.labelcolor: a5adcb
+ytick.labelcolor: a5adcb
+patch.edgecolor: 24273a
+legend.labelcolor: b8c0e0
+# blue, mauve, green, peach, red, teal, yellow, pink
+axes.prop_cycle: cycler('color', ['8aadf4', 'c6a0f6', 'a6da95', 'f5a97f', 'ed8796', '8bd5ca', 'eed49f', 'f5bde6'])
+# matplotlib draws box plots in black by default.
+boxplot.boxprops.color: a5adcb
+boxplot.whiskerprops.color: a5adcb
+boxplot.capprops.color: a5adcb
+boxplot.flierprops.color: a5adcb
+boxplot.flierprops.markeredgecolor: a5adcb
+boxplot.medianprops.color: ed8796
+boxplot.meanprops.color: ed8796
+boxplot.meanprops.markerfacecolor: ed8796
+boxplot.meanprops.markeredgecolor: ed8796

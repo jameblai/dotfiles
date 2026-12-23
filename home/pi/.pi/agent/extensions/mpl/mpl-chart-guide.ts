@@ -1,0 +1,31 @@
+/** Guide to chart specs for mpl_render. Agents read it with codemode's describeNamespace("mpl"). */
+export const mplChartGuide = `Reference for mpl_render. It draws with mpl, a TypeScript port of matplotlib 3.11. Write the calls you would write in matplotlib, ax.<method>(*args, **kwargs). This guide covers only what differs.
+
+Call: const r = await tools.mpl_render({ calls: [["plot", [[1, 3, 2]], { label: "a" }], ["legend", []]], name: "example" }); image(r.image); return [r.pngPath, r.warnings];
+
+Spec: { calls, theme?, rc?, grid?, scale?, svg?, name? }
+- calls: [method, [positional args], {kwargs}], applied in order to the current Axes.
+- grid: { rows, cols, sharex?, sharey?, width_ratios?, height_ratios? }. Axes are numbered row by row from 0. ["sca", [i]] makes Axes i current. ["twinx", []] adds a twin and makes it current.
+- Figure calls take a "fig." prefix: fig.text, fig.suptitle, fig.supxlabel, fig.supylabel, fig.subplots_adjust, fig.autofmt_xdate, fig.tight_layout, fig.colorbar. fig.colorbar uses the last imshow or colour-mapped scatter on the current Axes.
+- Values: null or NaN in a list is a gap in the data. {"$transform": "axes"} is ax.transAxes. {"$rc": key} is the theme's rcParams[key].
+- theme: leave it out for macchiato, the user's dark theme. Pass "latte", the light one, only when the user says the chart will be printed or asks for a light background. A report, write-up or dashboard alone is not a reason.
+- rc overrides rc keys, such as { "figure.figsize": [9, 4] }. It takes plain values, not {"$rc": key}. The default size is 7.2 x 4.2 inches.
+- scale: PNG pixel multiplier from 0.25 to 4. The default 2 gives 1440x840; use 3 for print.
+- svg: true also writes an SVG. Files go to ~/.pi/agent/charts/. Copy one from there when the user wants it elsewhere.
+- tight_layout runs last unless the calls include fig.tight_layout or fig.subplots_adjust. It leaves room for fig.suptitle, so don't pass a rect for it.
+
+Result: { image, pngPath, svgPath?, warnings }. Look at the image before you finish. A bad call rejects the render, and the error says what to fix. codemode then drops what that script passed to store(), so store a spec in an earlier script than the one that renders it.
+
+Colours: use the theme, not hex values, so that charts work in both themes. C0..C7 are blue, mauve, green, peach, red, teal, yellow, pink; use C4 for bad and C2 for good. Background {"$rc": "figure.facecolor"}, text {"$rc": "text.color"}, muted text {"$rc": "axes.labelcolor"}, gridlines {"$rc": "grid.color"}.
+
+Dates:
+- {"$dates": ["2026-01-01", ...]} is a list of dates and {"$date": "..."} is one. Strings without an offset are UTC. Use them wherever matplotlib takes dates. barh takes them in left, with widths in days.
+- Ticks: ["$date_x", []] for automatic dates, or ["$date_x", ["MonthLocator", { interval: 1 }, "%b %d"]] for a locator, its kwargs and a strftime format or "concise".
+- toLocaleString in codemode ignores the locale, so format dates and thousands yourself.
+
+Differences from matplotlib:
+- Unsupported kwargs fail. Leave these out: zorder, bbox, alpha and rotation on text; rotation and zorder on fig.text; zorder and bbox on annotate; title, reverse, framealpha, labels, handles, handlelength and columnspacing on legend, which takes no positional arguments; x and y on fig.suptitle, fig.supxlabel and fig.supylabel; solid_capstyle on plot, which rc "lines.solid_capstyle" sets for the whole chart; yerr and hatch on bar; xerr and hatch on barh; labelcolor on tick_params; ha in pie_label's textprops.
+- There is no bar_label, so write bar values with text. There are no minor ticks.
+- legend lists only the current Axes. For one legend with twinx, plot an empty line on the twin for each series of the first Axes: ["plot", [[], []], { color: "C0", label: "latency" }].
+- pie: write values on the wedges with ["pie_label", ["{frac:.0%}"], { distance: 0.6, textprops: { color: {"$rc": "figure.facecolor"}, fontweight: "bold" } }], not autopct, which is hard to read here. It labels the last pie. The first argument is a str.format template with {absval} and {frac}, or a list with one string per wedge.
+- Text has Latin, Greek, arrows and math symbols, but no emoji, Chinese, Japanese or Korean. For those, use Python: uv run --with matplotlib.`;
