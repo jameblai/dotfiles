@@ -136,7 +136,7 @@ test("a rejected chart says what failed and how to fix it", async () => {
     [{ calls: [["bar", ["a", "b"], [3, 7]]] }, /calls\[0\], "bar": expected \[method/u],
     [{ calls: [["fig.toSVG"]] }, /calls\[0\], "fig\.toSVG": it is not a supported matplotlib call/u],
     [{ calls: [["plot", [{ $ret: 0 }]]] }, /\{"\$ret":0\} is not \{"\$date"/u],
-    [{ calls: [["pie_label", ["{frac}"]]] }, /no pie call came before it/u],
+    [{ calls: [["pie", [[1, 3]]], ["sca", [1]], ["pie_label", ["{frac}"]]], grid: { rows: 1, cols: 2 } }, /current Axes, which has no pie/u],
     [{ calls: [["plot", [[1]], { color: { $rc: "nope" } }]] }, /"nope"\} is not .* a known rc key/u],
     [{ calls: [["plot", [{ $dates: ["soon"] }, [1]]]] }, /"soon" is not an ISO date/u],
     [{ calls: [["sca", [1]]] }, /the figure has Axes 0 to 0, not 1/u],
@@ -158,11 +158,11 @@ test("a colorbar takes ticks on either side", async () => {
 test("stackplot stacks its series as filled bands", async () => {
   const x = { $dates: ["2026-01-01", "2026-02-01", "2026-03-01"] };
   const bands = [
-    ["fill_between", [x, [0, 0, 0], [1, 2, 3]], { linewidth: 0, color: "C2", label: "a", alpha: 0.8 }],
-    ["fill_between", [x, [1, 2, 3], [5, 7, 9]], { linewidth: 0, color: "C6", label: "b", alpha: 0.8 }],
+    ["fill_between", [x, [0, 0, 0], [1, 2, 3]], { lw: 1, edgecolor: "C0", facecolor: "C2", label: "a" }],
+    ["fill_between", [x, [1, 2, 3], [5, 7, 9]], { lw: 1, edgecolor: "C0", facecolor: "C6", label: "b" }],
     ["legend", []],
   ];
-  const options = { labels: ["a", "b"], colors: ["C2", "C6"], alpha: 0.8 };
+  const options = { labels: ["a", "b"], colors: ["C2", "C6"], edgecolor: "C0", lw: 1 };
   const expected = await drawSvg(bands);
   assert.equal(await drawSvg([["stackplot", [x, [1, 2, 3], [4, 5, 6]], options], ["legend", []]]), expected);
   assert.equal(await drawSvg([["stackplot", [x, [[1, 2, 3], [4, 5, 6]]], options], ["legend", []]]), expected);

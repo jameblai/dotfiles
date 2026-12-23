@@ -52,11 +52,11 @@ function parseMplCall([method, args = [], kwargs = {}, ...rest]: readonly unknow
 }
 
 function createFigure({ grid, rc }: MplChartSpec, style: string) {
-  const { rows, cols, width_ratios, height_ratios, ...sharing } = grid ?? { rows: 1, cols: 1 };
-  const evenly = (count: number) => new Array<number>(count).fill(1);
+  const { rows, cols, sharex = false, sharey = false, ...ratios } = grid ?? { rows: 1, cols: 1 };
   const [figure, axesRows] = subplots(rows, cols, {
-    ...sharing,
-    gridspec_kw: { width_ratios: width_ratios ?? evenly(cols), height_ratios: height_ratios ?? evenly(rows) },
+    sharex,
+    sharey,
+    gridspec_kw: ratios,
     style,
     rc: rc ?? {},
     squeeze: false,
@@ -97,8 +97,8 @@ function drawStackplot(axes: Axes, { args: [x, ...series], kwargs }: MplCall): M
       return new MplCallInvalid(`series ${index} must be a list as long as x, which has ${x.length} values`);
     }
     const upper = lower.map((value, position) => value + Number(row[position]));
-    const color: unknown = colors.length > 0 ? colors[index % colors.length] : `C${index}`;
-    axes.fill_between(x, lower, upper, { linewidth: 0, ...options, color, label: labels[index] ?? "" });
+    const face = colors.length > 0 ? { facecolor: colors[index % colors.length] } : {};
+    axes.fill_between(x, lower, upper, { ...options, ...face, label: labels[index] ?? "" });
     lower = upper;
   }
   return undefined;
@@ -124,7 +124,7 @@ export function replayMplCalls(
   }
   const { figure, axes } = created;
   let current: Axes = created.firstAxes;
-  let lastPie: unknown;
+  const pies = new Map<Axes, unknown>();
 
   const replayCall = (rawCall: readonly unknown[]): MplCallInvalid | undefined => {
     const parsed = parseMplCall(rawCall);
@@ -179,12 +179,12 @@ export function replayMplCalls(
     const name = onFigure ? method.slice("fig.".length) : method;
     const member: unknown = (onFigure ? figureMethods : axesMethods).has(name) ? Reflect.get(target, name) : undefined;
     if (typeof member !== "function") return new MplCallInvalid(unknownCallReason);
-    if (method === "pie_label" && lastPie === undefined) {
-      return new MplCallInvalid("it labels the last pie, and no pie call came before it");
+    if (method === "pie_label" && !pies.has(current)) {
+      return new MplCallInvalid("it labels the last pie on the current Axes, which has no pie");
     }
-    const positional = method === "pie_label" ? [lastPie, ...args] : args;
+    const positional = method === "pie_label" ? [pies.get(current), ...args] : args;
     const result: unknown = Reflect.apply(member, target, Object.keys(kwargs).length > 0 ? [...positional, kwargs] : positional);
-    if (method === "pie") lastPie = result;
+    if (method === "pie") pies.set(current, result);
     return undefined;
   };
 
