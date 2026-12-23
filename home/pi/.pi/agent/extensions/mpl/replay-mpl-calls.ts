@@ -15,6 +15,10 @@ import type { Axes, DateLocatorHandle, Figure } from "mpl";
 import { adaptMplCall } from "./adapt-mpl-call.ts";
 import { decodeMplCall, isJsonObject } from "./decode-mpl-value.ts";
 import type { MplCall } from "./decode-mpl-value.ts";
+import { parseMplNumberFormat } from "./format-mpl-number.ts";
+import { labelMplBars } from "./label-mpl-bars.ts";
+import { createMplLayoutRequests } from "./lay-out-mpl-figure.ts";
+import type { MplLayoutRequests } from "./lay-out-mpl-figure.ts";
 import { MplCallInvalid, MplCallRejected, MplFigureRejected } from "./mpl-chart-errors.ts";
 import type { MplChartSpec } from "./mpl-chart-spec.ts";
 
@@ -40,7 +44,7 @@ const dateLocators: ReadonlyMap<string, new (options: unknown) => DateLocatorHan
 const unknownCallReason = "it is not a supported matplotlib call. " +
   `Axes calls: ${[...axesMethods].join(", ")}. ` +
   `Figure calls: ${[...figureMethods].map((name) => `fig.${name}`).join(", ")}. ` +
-  "Special calls: stackplot, sca, twinx, $date_x";
+  "Special calls: stackplot, bar_label, sca, twinx, $subtitle, $date_x, $format_x, $format_y";
 
 const callShapeReason =
   'expected [method, [positional args], {kwargs}], such as ["bar", [["a", "b"], [3, 7]], { "color": "C1" }]';
@@ -104,18 +108,24 @@ function drawStackplot(axes: Axes, { args: [x, ...series], kwargs }: MplCall): M
   return undefined;
 }
 
+/** Figure whose calls have run, and what they left for its layout. */
+export interface ReplayedMplFigure {
+  readonly figure: Figure;
+  readonly requests: MplLayoutRequests;
+}
+
 /**
  * Replays the matplotlib calls of a chart spec onto a new figure.
  *
  * @param style - Text of an .mplstyle file.
  * @param rcValues - Every rc value of the chart, for {"$rc": key}.
- * @returns The figure, `MplFigureRejected` when rc or grid is wrong, or `MplCallRejected` for the first bad call.
+ * @returns The figure with its layout requests, `MplFigureRejected` when rc or grid is wrong, or `MplCallRejected` for the first bad call.
  */
 export function replayMplCalls(
   spec: MplChartSpec,
   style: string,
   rcValues: ReadonlyMap<string, unknown>,
-): Figure | MplFigureRejected | MplCallRejected {
+): ReplayedMplFigure | MplFigureRejected | MplCallRejected {
   let created: ReturnType<typeof createFigure>;
   try {
     created = createFigure(spec, style);
@@ -125,6 +135,8 @@ export function replayMplCalls(
   const { figure, axes } = created;
   let current: Axes = created.firstAxes;
   const pies = new Map<Axes, unknown>();
+  const requests = createMplLayoutRequests();
+  const choosesGridAxis = rcValues.get("axes.grid") === true && spec.rc?.["axes.grid.axis"] === undefined;
 
   const replayCall = (rawCall: readonly unknown[]): MplCallInvalid | undefined => {
     const parsed = parseMplCall(rawCall);
@@ -144,16 +156,43 @@ export function replayMplCalls(
         current = selected;
         return undefined;
       }
-      case "twinx":
+      case "twinx": {
+        const host = requests.twinHosts.get(current) ?? current;
         // The theme turns on the grid, and a second one rarely lines up with the first.
         current = current.twinx().grid(false);
         axes.push(current);
+        requests.twinHosts.set(current, host);
         return undefined;
+      }
       case "set_axisbelow":
         // mpl has no such method, and the theme already draws the grid below the data.
         return args[0] === true ? undefined : new MplCallInvalid("only true is supported");
       case "$date_x":
         return setDateTicks(current, args);
+      case "$format_x":
+      case "$format_y": {
+        const name = method === "$format_x" ? "x" : "y";
+        const axis = name === "x" ? current.xaxis : current.yaxis;
+        const format = parseMplNumberFormat(args[0]);
+        if (format instanceof MplCallInvalid) return format;
+        if (axis.units.kind !== "numeric") return new MplCallInvalid(`the ${name} axis shows ${axis.units.kind} values, not numbers`);
+        requests.tickFormats.set(axis, { axes: current, name, format });
+        return undefined;
+      }
+      case "$subtitle": {
+        const [text] = args;
+        if (typeof text !== "string" || args.length > 1 || Object.keys(kwargs).length > 0) {
+          return new MplCallInvalid("expected one string and no keyword arguments");
+        }
+        requests.subtitles.set(current, text);
+        return undefined;
+      }
+      case "bar_label": {
+        const labelled = labelMplBars(current, call, rcValues);
+        if (labelled instanceof MplCallInvalid) return labelled;
+        requests.labelledBars.push(labelled);
+        return undefined;
+      }
       case "stackplot":
         return drawStackplot(current, call);
       case "fig.colorbar": {
@@ -173,6 +212,11 @@ export function replayMplCalls(
 
     // matplotlib draws the theme's gridlines across images.
     if (method === "imshow") current.grid(false);
+    if (method === "grid") requests.griddedAxes.add(current);
+    // The theme's gridlines mark values on y. Horizontal bars have theirs on x.
+    if (method === "barh" && choosesGridAxis && !requests.griddedAxes.has(current) && !requests.twinHosts.has(current)) {
+      current.grid(false, "major", "y").grid(true, "major", "x");
+    }
 
     const onFigure = method.startsWith("fig.");
     const target = onFigure ? figure : current;
@@ -185,6 +229,11 @@ export function replayMplCalls(
     const positional = method === "pie_label" ? [pies.get(current), ...args] : args;
     const result: unknown = Reflect.apply(member, target, Object.keys(kwargs).length > 0 ? [...positional, kwargs] : positional);
     if (method === "pie") pies.set(current, result);
+    if (method === "set_title") requests.titles.set(current, { args, kwargs });
+    if (method === "legend") {
+      if (kwargs["loc"] === undefined && kwargs["bbox_to_anchor"] === undefined) requests.legends.set(current, kwargs);
+      else requests.legends.delete(current);
+    }
     return undefined;
   };
 
@@ -196,5 +245,5 @@ export function replayMplCalls(
       return new MplCallRejected(callIndex, rawCall[0], cause);
     }
   }
-  return figure;
+  return { figure, requests };
 }

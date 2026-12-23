@@ -240,6 +240,82 @@ test("an image has no gridlines unless a later call adds them", async () => {
   assert.notEqual(await drawSvg([image]), await drawSvg([image, ["grid", [true]]]));
 });
 
+const readable = { rc: { "svg.fonttype": "none" } };
+
+test("horizontal bars have vertical gridlines unless the spec chooses", async () => {
+  const bars = ["barh", [["a", "b"], [3, 7]]];
+  const vertical = await drawSvg([bars], { rc: { "axes.grid.axis": "x" } });
+  assert.equal(await drawSvg([bars]), vertical);
+  assert.notEqual(await drawSvg([bars], { rc: { "axes.grid.axis": "y" } }), vertical);
+  assert.equal(await drawSvg([["grid", [false]], bars]), await drawSvg([bars, ["grid", [false]]]));
+});
+
+test("bar_label writes values that fit, in place of the value axis", async () => {
+  for (const method of ["bar", "barh"]) {
+    const bars = [method, [["a", "b", "c"], [1234.5, -2345, null]]];
+    const { svgPath = "", warnings } = await drawChart([bars, ["bar_label", ["\${:,.0f}"]]], { ...readable, svg: true });
+    const svg = readFileSync(svgPath, "utf8");
+    assert.deepEqual(warnings, []);
+    assert.match(svg, />\$1,23[45]</u);
+    assert.match(svg, />\u2212\$2,345</u);
+    assert.doesNotMatch(svg, />NaN<|>1000</u);
+    assert.match(await drawSvg([bars, ["bar_label", []], ["grid", [true]]], readable), />1000</u);
+  }
+});
+
+test("bar_label shows totals on stacked bars, which keep their axis", async () => {
+  const stack = [["bar", [["a"], [300]]], ["bar", [["a"], [421]], { bottom: [300] }]];
+  const svg = await drawSvg([...stack, ["bar_label", []]], readable);
+  assert.match(svg, />721</u);
+  assert.match(svg, />200</u);
+  assert.match(await drawSvg([...stack, ["bar_label", [], { label_type: "center" }]], readable), />421</u);
+  assert.match(await drawSvg([...stack, ["bar_label", [["total"]]]], readable), />total</u);
+});
+
+test("bar_label keeps limits that the calls set, and inverted axes", async () => {
+  const calls = [["barh", [["a", "b"], [3, 7]]], ["bar_label", []]];
+  const limits = ["set_xlim", [0, 20]];
+  assert.notEqual(await drawSvg([...calls, limits]), await drawSvg(calls));
+  assert.notEqual(await drawSvg([...calls, ["invert_xaxis", []]]), await drawSvg(calls));
+});
+
+test("$format_x and $format_y format ticks", async () => {
+  const svg = await drawSvg([
+    ["plot", [[0, 0.5, 1], [0, 2_000_000, 4_000_000]]],
+    ["$format_x", ["{:.0%}"]],
+    ["$format_y", ["\${:,.0f}"]],
+  ], readable);
+  for (const label of ["100%", "$4,000,000"]) assert.ok(svg.includes(`>${label}<`), label);
+  assert.ok(!svg.includes("1e6"));
+});
+
+test("a legend goes in a row above the plot unless the call places it", async () => {
+  const lines = [["plot", [[1, 3]], { label: "first" }], ["plot", [[2, 1]], { label: "second" }]];
+  const heightOf = (svg: string, text: string) =>
+    Number(new RegExp(`y="([\\d.]+)"[^>]*>${text}<`, "u").exec(svg)?.[1]);
+  const calls = [...lines, ["legend", []], ["set_title", ["Title"]], ["$subtitle", ["Subtitle"]]];
+  const svg = await drawSvg(calls, readable);
+  assert.equal(heightOf(svg, "first"), heightOf(svg, "second"));
+  assert.ok(heightOf(svg, "Title") < heightOf(svg, "Subtitle"));
+  assert.ok(heightOf(svg, "Subtitle") < heightOf(svg, "first"));
+  const { warnings } = await drawChart(calls);
+  assert.deepEqual(warnings, []);
+  const inside = await drawSvg([...lines, ["legend", [], { loc: "upper left" }]], readable);
+  assert.ok(heightOf(inside, "first") < heightOf(inside, "second"));
+});
+
+test("number formats and bar labels that cannot work say why", async () => {
+  const bars = ["bar", [["a", "b"], [1, 2]]];
+  const cases: ReadonlyArray<readonly [MplChartSpec["calls"], RegExp]> = [
+    [[["plot", [[1, 2]]], ["bar_label", []]], /last bars on the current Axes, which has none/u],
+    [[bars, ["bar_label", [["one"]]]], /1 labels for 2 bars/u],
+    [[bars, ["bar_label", ["%.1f"]]], /"%\.1f" is not a number format/u],
+    [[bars, ["$format_x", ["{:,}"]]], /the x axis shows category values/u],
+    [[bars, ["$subtitle", []]], /expected one string/u],
+  ];
+  for (const [calls, message] of cases) assert.match(await chartFailure({ calls }), message);
+});
+
 test("a chart that cannot be written says where", async () => {
   const file = join(directory, "not-a-directory");
   writeFileSync(file, "");

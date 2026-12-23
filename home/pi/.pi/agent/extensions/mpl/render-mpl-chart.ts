@@ -3,7 +3,9 @@ import { allColormaps } from "mpl/colormaps/all";
 import { allColormapRgba } from "mpl/colormaps/all.rgba";
 import { allFonts } from "mpl/fonts/all";
 import { readFileSync } from "node:fs";
+import { isJsonObject } from "./decode-mpl-value.ts";
 import { cropMplFigure } from "./crop-mpl-figure.ts";
+import { layOutMplFigure } from "./lay-out-mpl-figure.ts";
 import { MplFigureRejected } from "./mpl-chart-errors.ts";
 import type { MplCallRejected } from "./mpl-chart-errors.ts";
 import type { MplChartSpec } from "./mpl-chart-spec.ts";
@@ -83,15 +85,21 @@ export function createMplChartRenderer(): MplChartRenderer {
   return (spec) => {
     const theme = themes[spec.theme ?? "macchiato"];
     const rcValues = new Map([...theme.rcValues, ...Object.entries(spec.rc ?? {})].map(([key, value]) => [key, toMplColor(value)]));
-    const laysOutFigure = spec.calls.some(([method]) => method === "fig.tight_layout" || method === "fig.subplots_adjust");
+    const layoutCall = spec.calls.findLast(([method]) => method === "fig.tight_layout" || method === "fig.subplots_adjust");
     // mpl fixes these labels to the figure's edge, so a wide margin would only push the Axes away from them.
     const hasFigureLabel = spec.calls.some(([method]) => method === "fig.suptitle" || method === "fig.supxlabel" || method === "fig.supylabel");
     const warnings: string[] = [];
     return collectMplWarnings(warnings, () => {
-      const figure = replayMplCalls(spec, theme.style, rcValues);
-      if (figure instanceof Error) return figure;
+      const replayed = replayMplCalls(spec, theme.style, rcValues);
+      if (replayed instanceof Error) return replayed;
+      const { figure, requests } = replayed;
+      const defaultPads = hasFigureLabel ? {} : evenMarginPads;
+      const [layoutMethod, , ownPads] = layoutCall ?? [];
+      const pads = layoutMethod === "fig.tight_layout" && isJsonObject(ownPads) ? ownPads : defaultPads;
       try {
-        if (!laysOutFigure) figure.tight_layout(hasFigureLabel ? {} : evenMarginPads);
+        layOutMplFigure(figure, requests, rcValues, () => {
+          if (layoutMethod !== "fig.subplots_adjust") figure.tight_layout(pads);
+        });
         const { png, cropSvg, touchesEdge } = cropMplFigure(figure, spec.scale ?? 2);
         if (touchesEdge) warnings.push(edgeWarning);
         return { png, ...(spec.svg && { svg: cropSvg(figure.toSVG()) }), warnings };
