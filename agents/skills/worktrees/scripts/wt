@@ -171,18 +171,17 @@ behind_count() {
   git -C "$root" rev-list --count "$branch..$upstream" 2>/dev/null || echo null
 }
 
-glob_in() {
-  (
-    cd "$1" || exit 0
-    shopt -s nullglob
-    local IFS=$'\n' match
-    # shellcheck disable=SC2086 # the pattern must glob
-    for match in $2; do printf '%s\n' "$match"; done
-  )
+# Print the untracked files matching a .worktree/copy pattern, NUL-terminated.
+# Git does the matching because bash 3.2 has no globstar, so its ** is just *.
+# The /** pathspec takes in the contents of folders the pattern matches.
+untracked_files_matching() {
+  local source=$1 pattern=$2
+  git -C "$source" ls-files -z --others -- \
+    ":(glob)$pattern" ":(glob)$pattern/**" ":(exclude,glob)**/node_modules/**"
 }
 
 copy_setup_files() {
-  local target=$1 list="$root/.worktree/copy" source="" base_dir pattern file
+  local target=$1 list="$root/.worktree/copy" source="" base_dir pattern file matched
   [[ -f "$list" ]] || return 0
 
   base_dir=$(default_base 2>/dev/null || echo main)
@@ -199,12 +198,16 @@ copy_setup_files() {
   echo "Copying files from $source" >&2
   while IFS= read -r pattern || [[ -n "$pattern" ]]; do
     case "$pattern" in "" | "#"*) continue ;; esac
-    while IFS= read -r file; do
+    matched=""
+    while IFS= read -r -d '' file; do
+      matched=1
+      file=${file%/} # git lists a nested repository as "dir/"
       [[ -e "$source/$file" && ! -e "$target/$file" ]] || continue
       mkdir -p "$target/$(dirname "$file")"
       cp -Rp "$source/$file" "$target/$file"
       echo "  $file" >&2
-    done < <(glob_in "$source" "$pattern")
+    done < <(untracked_files_matching "$source" "$pattern")
+    [[ -n "$matched" ]] || echo "wt: no untracked files match '$pattern' from .worktree/copy" >&2
   done <"$list"
 }
 

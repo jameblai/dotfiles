@@ -56,5 +56,5 @@ Removal is complete when `wt ls` no longer lists the folder.
 
 A root may hold `.worktree/` with two optional files, applied only when `wt new` creates a worktree:
 
-- `copy`: one glob per line (`#` comments allowed), matched in the default-branch worktree (`<root>/main`) and copied into the new worktree. Files that already exist there are left alone. Use it for untracked files a checkout needs, such as `.env*`.
+- `copy`: one glob per line (`#` comments allowed), matched against untracked files in the default-branch worktree (`<root>/main`) and copied into the new worktree. `*` stays within one folder and `**` matches any depth, so `**/.env*` finds every `.env` file, including at the root. `node_modules` is always skipped, and files that already exist in the new worktree are left alone.
 - `setup`: an executable run inside the new worktree, such as `pnpm install`. It receives `WT_ROOT` and `WT_PATH` (the new worktree).

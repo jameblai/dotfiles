@@ -29,7 +29,7 @@ Create a fresh root next to the old clone, then move work across through Git:
 
 1. In the old clone, list what exists only locally: `git status`, `git stash list`, `git branch -vv` (branches with no upstream or `ahead`), and ignored files worth keeping (`.env*` and similar).
 2. Push each local-only branch, or fetch it into the new root with `git -C <root> fetch <old-clone> <branch>:<branch>`. Turn each stash into a commit on a branch before moving it.
-3. Copy keepers like `.env*` into `<root>/<default>`, and list them in `<root>/.worktree/copy` so new worktrees get them.
+3. Copy keepers like `.env*` into `<root>/<default>`, and list them in `<root>/.worktree/copy` so new worktrees get them (`**/.env*` covers every depth).
 4. Remove the old clone's linked worktrees with `git worktree remove`, then move the old clone aside rather than deleting it.
 
 Conversion is complete when every branch and stash from step 1 is reachable in the new root and the old clone has been moved aside.

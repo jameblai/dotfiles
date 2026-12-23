@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WtCli } from "./wt-cli.ts";
@@ -37,7 +37,27 @@ function worktreeFixture(t: TestContext) {
     if (result.error) throw result.error;
     return { stdout: result.stdout, stderr: result.stderr, code: result.status ?? 1, killed: false, truncated: false };
   } }, wtPath);
-  return { root, git, wt };
+  return { root, git, wt, env };
+}
+
+function copyFixture(t: TestContext, patterns: string, untracked: string[]) {
+  const fixture = worktreeFixture(t);
+  const { root, git, env } = fixture;
+  git(["worktree", "add", "--quiet", "main", "main"]);
+  mkdirSync(join(root, ".worktree"));
+  writeFileSync(join(root, ".worktree", "copy"), patterns);
+  for (const file of untracked) {
+    const path = join(root, "main", file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `main ${file}`, { mode: 0o600 });
+  }
+  const wtNew = (branch: string) => {
+    const result = spawnSync(wtPath, ["new", branch, "--json"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).created, true);
+    return { stderr: result.stderr, copied: (file: string) => existsSync(join(root, branch, file)) };
+  };
+  return { ...fixture, wtNew };
 }
 
 test("reports a failed root setup separately from worktree creation", async t => {
@@ -75,4 +95,51 @@ test("a failing Git fetch keeps subprocess output out of the worktree error", as
   assert.match(result.error.message, /Check that origin is configured and reachable/);
   assert.doesNotMatch(result.error.message, /nonexistent-fixture-remote/);
   assert.doesNotMatch(JSON.stringify(result.error), /nonexistent-fixture-remote/);
+});
+
+test("a ** copy pattern matches files at any depth", t => {
+  const files = [".env", "a/.env", "a/b/.env", "a/b/c d/.env.local"];
+  const { root, wtNew } = copyFixture(t, "# secrets\n\n**/.env*", files);
+
+  const { copied, stderr } = wtNew("topic");
+  assert.deepEqual(files.filter(file => !copied(file)), []);
+  assert.equal(readFileSync(join(root, "topic", "a/b/.env"), "utf8"), "main a/b/.env");
+  assert.equal(statSync(join(root, "topic", "a/b/.env")).mode & 0o777, 0o600);
+  assert.doesNotMatch(stderr, /no untracked files match/);
+});
+
+test("a ** copy pattern skips node_modules", t => {
+  const { wtNew } = copyFixture(t, "**/.env*\n", [".env", "node_modules/p/.env", "a/node_modules/p/.env"]);
+
+  const { copied } = wtNew("topic");
+  assert.equal(copied(".env"), true);
+  assert.equal(copied("node_modules"), false);
+  assert.equal(copied("a"), false);
+});
+
+test("a copy pattern that matches a folder copies everything inside it", t => {
+  const { wtNew } = copyFixture(t, "local*\n", ["local-data/x", "local-data/sub/y"]);
+
+  const { copied } = wtNew("topic");
+  assert.equal(copied("local-data/x"), true);
+  assert.equal(copied("local-data/sub/y"), true);
+});
+
+test("copying leaves files the new worktree already has alone", t => {
+  const { root, git, wtNew } = copyFixture(t, "**/.env*\n", [".env", ".env.local"]);
+  const blob = git(["hash-object", "-w", "--stdin"], "from topic");
+  const tree = git(["mktree"], `100644 blob ${blob}\t.env\n`);
+  git(["update-ref", "refs/heads/topic", git(["commit-tree", tree, "-p", "main", "-m", "Track .env"])]);
+
+  const { copied } = wtNew("topic");
+  assert.equal(readFileSync(join(root, "topic", ".env"), "utf8"), "from topic");
+  assert.equal(copied(".env.local"), true);
+});
+
+test("reports a copy pattern that matches nothing", t => {
+  const { wtNew } = copyFixture(t, ".env\nmissing/*.txt\n", [".env"]);
+
+  const { stderr } = wtNew("topic");
+  assert.match(stderr, /no untracked files match 'missing\/\*\.txt'/);
+  assert.doesNotMatch(stderr, /no untracked files match '\.env'/);
 });
