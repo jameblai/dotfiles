@@ -1,5 +1,6 @@
 import type { Component } from "./component.ts"
 import { actionlint, basedpyright, docker, forgejoCli, gh, hunk, neovim, uv } from "./components/debian-tools.ts"
+import { executorMcp } from "./components/executor-mcp.ts"
 import { homebrew } from "./components/homebrew.ts"
 import { loginShell } from "./components/login-shell.ts"
 import { macosDefaults } from "./components/macos-defaults.ts"
@@ -44,6 +45,7 @@ export const componentRegistry: ReadonlyArray<Component> = [
   grok,
   opencode, // uses npm from vite-plus
   codex,
+  executorMcp, // needs Claude Code and Codex
   pi, // needs Node.js from vite-plus
   piMpl, // needs npm from vite-plus
   browse,
