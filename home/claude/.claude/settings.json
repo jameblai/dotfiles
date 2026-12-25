@@ -4,29 +4,12 @@
   "attribution": {
     "pr": ""
   },
-  "permissions": {
-    "deny": [
-      "NotebookEdit",
-      "DesignSync",
-      "CronCreate",
-      "CronDelete",
-      "CronList",
-      "ScheduleWakeup",
-      "RemoteTrigger",
-      "EnterPlanMode",
-      "ExitPlanMode"
-    ]
-  },
+  "model": "fable",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "plugin-authoring": "off"
   },
   "disableBundledSkills": true,
-  "disableRemoteControl": true,
-  "disableWorkflows": true,
-  "enableArtifact": false,
-  "theme": "custom:catppuccin-macchiato",
-  "tui": "fullscreen",
   "hooks": {
     "SessionStart": [
       {
@@ -39,5 +22,13 @@
         ]
       }
     ]
+  },
+  "enableWorkflows": true,
+  "tui": "fullscreen",
+  "theme": "custom:catppuccin-macchiato",
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    }
   }
 }
