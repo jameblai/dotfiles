@@ -5,8 +5,7 @@
       "args": ["mcp"]
     },
     "executor": {
-      "command": "executor",
-      "args": ["mcp"]
+      "serverUrl": "https://executor.tail1251eb.ts.net/mcp"
     }
   }
 }
