@@ -1,4 +1,0 @@
-interface:
-  display_name: "Leaving PR Comments"
-  short_description: "Post agent-authored PR comments on a Git forge"
-  default_prompt: "Use $leaving-pr-comments when posting this comment on my behalf."
