@@ -222,7 +222,10 @@ esac`
     const machine = makeTestMachine(mela)
     machine.write("repo/packages/fedora.txt", "# comment\nnope\nbat\ngcc-c++\njq\n")
     machine.write("installed", "jq\n")
-    machine.program("rpm", "cat \"$TEST_ROOT/installed\"")
+    machine.program(
+      "rpm",
+      `shift 2; for p in "$@"; do grep -qx "$p" "$TEST_ROOT/installed" || echo "no package provides $p"; done`
+    )
     machine.program(
       "dnf",
       `[ "$1" = install ] || exit 0
@@ -235,8 +238,8 @@ for p in "$@"; do case "$p" in -*|install|nope) ;; *) echo "$p" >> "$TEST_ROOT/i
     using machine = makeDnfMachine()
     expect(await machine.run(packages.install)).toMatchObject({ problem: "1 not installed: nope" })
     expect(machine.calls().filter((call) => call.includes("dnf"))).toEqual([
-      "sudo dnf install -y --quiet --skip-unavailable nope bat gcc-c++",
-      "dnf install -y --quiet --skip-unavailable nope bat gcc-c++"
+      "sudo dnf install -y --quiet --skip-unavailable --skip-broken nope bat gcc-c++",
+      "dnf install -y --quiet --skip-unavailable --skip-broken nope bat gcc-c++"
     ])
     expect(machine.read("installed")).toBe("jq\nbat\ngcc-c++\n")
   })

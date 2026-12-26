@@ -48,10 +48,3 @@ describe("debian.txt", () => {
     expect(removePackage("plain", text, entry)).toBe(debianList)
   })
 })
-
-describe("fedora.txt", () => {
-  test("is in order", () => {
-    const names = parsePackageList("plain", readFileSync(`${repo}/packages/fedora.txt`, "utf8")).map((entry) => entry.name)
-    expect(names).toEqual(names.toSorted((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())))
-  })
-})

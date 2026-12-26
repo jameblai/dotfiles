@@ -208,6 +208,9 @@ const starshipReleases = "https://api.github.com/repos/starship/starship/release
 const installStarship = Effect.gen(function*() {
   const machine = yield* Machine
   const downloads = yield* RemoteDownloads
+  const files = yield* HomeFiles
+  // The installer refuses a directory that does not exist yet.
+  yield* files.ensureDirectory(`${machine.home}/.local/bin`)
   yield* downloads.runInstallScript({
     url: "https://starship.rs/install.sh",
     shell: "sh",

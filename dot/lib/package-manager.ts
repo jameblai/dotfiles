@@ -100,20 +100,6 @@ const requirePlain = (entry: PackageEntry, manager: string) =>
     ? Effect.void
     : Effect.fail(kindUnsupported(entry, `Only Homebrew has casks, not ${manager}. Leave out --cask.`))
 
-/** Returns the listed names that are not installed. */
-const listedButMissing = (
-  files: typeof HomeFiles.Service,
-  listFile: string,
-  installed: Effect.Effect<ReadonlySet<string>, CommandFailure>
-) =>
-  Effect.gen(function*() {
-    const text = yield* files.readText(listFile)
-    const names = yield* installed
-    return parsePackageList("plain", Option.getOrElse(text, () => ""))
-      .map((entry) => entry.name)
-      .filter((name) => !names.has(name))
-  })
-
 const layerApt = Layer.effect(
   PackageManager,
   Effect.gen(function*() {
@@ -131,7 +117,13 @@ const layerApt = Layer.effect(
         )
     )
 
-    const missing = listedButMissing(files, listFile, installedNames)
+    const missing = Effect.gen(function*() {
+      const text = yield* files.readText(listFile)
+      const installed = yield* installedNames
+      return parsePackageList("plain", Option.getOrElse(text, () => ""))
+        .map((entry) => entry.name)
+        .filter((name) => !installed.has(name))
+    })
 
 
     return PackageManager.of({
@@ -166,11 +158,17 @@ const layerDnf = Layer.effect(
     const listFile = `${machine.repo}/packages/fedora.txt`
     const dnf = (...args: ReadonlyArray<string>) => processes.run("sudo", ["dnf", ...args])
 
-    const installedNames = Effect.map(
-      processes.capture("rpm", ["--query", "--all", "--queryformat", "%{NAME}\\n"]),
-      (result) => new Set(result.stdout.split("\n").filter((line) => line !== ""))
-    )
-    const missing = listedButMissing(files, listFile, installedNames)
+    // Asks what provides each name, so a listed name such as pandoc counts when pandoc-cli provides it.
+    const missing = Effect.gen(function*() {
+      const text = yield* files.readText(listFile)
+      const names = parsePackageList("plain", Option.getOrElse(text, () => "")).map((entry) => entry.name)
+      if (names.length === 0) return []
+      const result = yield* processes.capture("rpm", ["--query", "--whatprovides", ...names])
+      return `${result.stdout}\n${result.stderr}`.split("\n").flatMap((line) => {
+        const name = /^no package provides (.+)$/u.exec(line.trim())?.[1]
+        return name === undefined ? [] : [name]
+      })
+    })
 
     return PackageManager.of({
       listFile,
@@ -178,15 +176,16 @@ const layerDnf = Layer.effect(
       missing,
       installListed: Effect.gen(function*() {
         const names = yield* missing
-        // Unlike apt, dnf installs the rest when one name is wrong.
-        if (names.length > 0) yield* dnf("install", "-y", "--quiet", "--skip-unavailable", ...names)
+        // Unlike apt, dnf installs the rest when one name is wrong or conflicts with an installed package.
+        if (names.length > 0) yield* dnf("install", "-y", "--quiet", "--skip-unavailable", "--skip-broken", ...names)
       }),
       refreshIndex: dnf("makecache", "--quiet"),
       upgradeAll: dnf("upgrade", "-y"),
       install: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("install", "-y", entry.name)),
       // Without -y, dnf asks before it removes other packages that depend on this one.
       uninstall: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("remove", entry.name)),
-      isInstalled: (entry) => Effect.map(installedNames, (names) => names.has(entry.name))
+      isInstalled: (entry) =>
+        Effect.map(processes.capture("rpm", ["--query", "--whatprovides", entry.name]), (result) => result.exitCode === 0)
     })
   })
 )
