@@ -1,5 +1,6 @@
 import type { Component } from "./component.ts"
 import { actionlint, basedpyright, docker, forgejoCli, gh, hunk, neovim, starship, uv } from "./components/linux-tools.ts"
+import { alwaysOn } from "./components/always-on.ts"
 import { executorMcp } from "./components/executor-mcp.ts"
 import { homebrew } from "./components/homebrew.ts"
 import { loginShell } from "./components/login-shell.ts"
@@ -55,6 +56,7 @@ export const componentRegistry: ReadonlyArray<Component> = [
   plannotator,
   rexTheme,
   rexServer, // needs the drop-in from stow
+  alwaysOn,
   t3code,
   loginShell
 ]

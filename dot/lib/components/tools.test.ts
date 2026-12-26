@@ -3,6 +3,7 @@ import { statSync } from "node:fs"
 import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
+import { alwaysOn } from "./always-on.ts"
 import { actionlint, docker, gh, hunk, neovim } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
@@ -320,23 +321,47 @@ for p in "$@"; do case "$p" in -*|install) ;; docker-ce) p=docker ;; esac
   })
 })
 
+describe("mela stays on", () => {
+  test("masks every sleep target once", async () => {
+    using machine = makeTestMachine(mela)
+    machine.program(
+      "systemctl",
+      `if [ "$1" = mask ]; then touch "$TEST_ROOT/masked"; exit 0; fi
+shift; for t in "$@"; do [ -f "$TEST_ROOT/masked" ] && echo masked || echo static; done`
+    )
+    await machine.run(alwaysOn.install)
+    await machine.run(alwaysOn.install)
+    expect(machine.calls().filter((call) => call.startsWith("systemctl mask"))).toEqual([
+      "systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target"
+    ])
+  })
+})
+
 describe("services on tsuzuri", () => {
   test("a plain update never touches a running T3 Code; naming it does", async () => {
     using machine = makeTestMachine(tsuzuri)
     machine.program("t3")
     machine.write("home/.config/systemd/user/t3code.service", "")
+    machine.program("loginctl", "echo yes")
     await machine.run(updateOf(t3code))
-    expect(machine.calls()).toEqual([])
+    expect(machine.calls().filter((call) => !call.startsWith("loginctl"))).toEqual([])
     await machine.run(t3code.update?.("named") ?? t3code.install)
-    expect(machine.calls()).toEqual(["t3 update"])
+    expect(machine.calls().filter((call) => !call.startsWith("loginctl"))).toEqual(["t3 update"])
   })
 
   test("T3 Code's first install sets up a private, protected service", async () => {
     using machine = makeTestMachine(tsuzuri)
     machine.program("t3", "[ \"$2\" = install ] && mkdir -p \"$TEST_ROOT/home/.config/systemd/user\" && touch \"$TEST_ROOT/home/.config/systemd/user/t3code.service\"; exit 0")
+    machine.program("loginctl", "[ \"$1\" = enable-linger ] && touch \"$TEST_ROOT/linger\"; [ -f \"$TEST_ROOT/linger\" ] && echo yes; exit 0")
     await machine.run(t3code.install)
     await machine.run(t3code.install)
-    expect(machine.calls()).toEqual(["t3 service install", "t3 service protect --yes", "t3 service restart"])
+    expect(machine.calls().filter((call) => !call.startsWith("loginctl show-user"))).toEqual([
+      "sudo loginctl enable-linger james",
+      "loginctl enable-linger james",
+      "t3 service install",
+      "t3 service protect --yes",
+      "t3 service restart"
+    ])
     expect(statSync(`${machine.info.home}/.t3/service.env`).mode & 0o777).toBe(0o600)
   })
 
