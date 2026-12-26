@@ -4,12 +4,28 @@
   "attribution": {
     "pr": ""
   },
+  "permissions": {
+    "deny": [
+      "NotebookEdit",
+      "DesignSync",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "ScheduleWakeup",
+      "RemoteTrigger",
+      "EnterPlanMode",
+      "ExitPlanMode"
+    ]
+  },
   "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "plugin-authoring": "off"
   },
   "disableBundledSkills": true,
+  "autoMemoryEnabled": false,
+  "disableRemoteControl": true,
+  "enableArtifact": false,
   "hooks": {
     "SessionStart": [
       {
