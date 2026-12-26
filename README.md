@@ -1,6 +1,6 @@
 # Dotfiles
 
-My personal development environment for macOS and Debian.
+My personal development environment for macOS, Debian and Fedora.
 
 ## Quick start
 

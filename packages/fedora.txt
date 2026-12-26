@@ -1,0 +1,36 @@
+# Not here, because Fedora lacks them: Starship, Claude Code, Codex, Antigravity
+# CLI, Grok CLI, OpenCode, Vite+, Pi, Rust, bun, uv, hunk, forgejo-cli,
+# actionlint, basedpyright, T3 Code. Those are dot components (dot/lib/components).
+# Docker is left out: its group would give agents root without sudo's password.
+# ffmpeg-free is Fedora's own build. If RPM Fusion's ffmpeg replaced it, list ffmpeg instead.
+bat
+btop
+cloc
+cmake
+curl
+eza
+fastfetch
+fd-find
+ffmpeg-free
+fish
+fzf
+gcc
+gcc-c++
+gh
+git
+ImageMagick
+jq
+make
+neovim
+pandoc-cli
+poppler-utils
+python3
+ripgrep
+ShellCheck
+stow
+tmux
+tokei
+tree
+tree-sitter-cli
+unzip
+zoxide

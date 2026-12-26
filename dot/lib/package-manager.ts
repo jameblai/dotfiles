@@ -16,7 +16,7 @@ export class PackageKindUnsupported extends Schema.TaggedError<PackageKindUnsupp
 
 type CommandFailure = CommandExitedNonZero | CommandNotStarted
 
-/** Service over the machine's package manager: Homebrew on macOS, apt on Debian. */
+/** Service over the machine's package manager: Homebrew on macOS, apt on Debian, dnf on Fedora. */
 export class PackageManager extends Context.Service<PackageManager, {
   /** Package list this machine installs from. */
   readonly listFile: string
@@ -95,6 +95,25 @@ const layerHomebrew = Layer.effect(
   })
 )
 
+const requirePlain = (entry: PackageEntry, manager: string) =>
+  entry.kind === "plain"
+    ? Effect.void
+    : Effect.fail(kindUnsupported(entry, `Only Homebrew has casks, not ${manager}. Leave out --cask.`))
+
+/** Returns the listed names that are not installed. */
+const listedButMissing = (
+  files: typeof HomeFiles.Service,
+  listFile: string,
+  installed: Effect.Effect<ReadonlySet<string>, CommandFailure>
+) =>
+  Effect.gen(function*() {
+    const text = yield* files.readText(listFile)
+    const names = yield* installed
+    return parsePackageList("plain", Option.getOrElse(text, () => ""))
+      .map((entry) => entry.name)
+      .filter((name) => !names.has(name))
+  })
+
 const layerApt = Layer.effect(
   PackageManager,
   Effect.gen(function*() {
@@ -112,18 +131,8 @@ const layerApt = Layer.effect(
         )
     )
 
-    const missing = Effect.gen(function*() {
-      const text = yield* files.readText(listFile)
-      const installed = yield* installedNames
-      return parsePackageList("plain", Option.getOrElse(text, () => ""))
-        .map((entry) => entry.name)
-        .filter((name) => !installed.has(name))
-    })
+    const missing = listedButMissing(files, listFile, installedNames)
 
-    const requireApt = (entry: PackageEntry) =>
-      entry.kind === "apt"
-        ? Effect.void
-        : Effect.fail(kindUnsupported(entry, `The package ${entry.name} is not an apt package. Leave out --cask.`))
 
     return PackageManager.of({
       listFile,
@@ -140,9 +149,43 @@ const layerApt = Layer.effect(
       }),
       refreshIndex: apt("update", "-qq"),
       upgradeAll: apt("upgrade", "-y"),
-      install: (entry) => Effect.andThen(requireApt(entry), apt("install", "-y", entry.name)),
+      install: (entry) => Effect.andThen(requirePlain(entry, "apt"), apt("install", "-y", entry.name)),
       // Without -y, apt asks before it removes other packages that depend on this one.
-      uninstall: (entry) => Effect.andThen(requireApt(entry), apt("remove", entry.name)),
+      uninstall: (entry) => Effect.andThen(requirePlain(entry, "apt"), apt("remove", entry.name)),
+      isInstalled: (entry) => Effect.map(installedNames, (names) => names.has(entry.name))
+    })
+  })
+)
+
+const layerDnf = Layer.effect(
+  PackageManager,
+  Effect.gen(function*() {
+    const machine = yield* Machine
+    const processes = yield* Processes
+    const files = yield* HomeFiles
+    const listFile = `${machine.repo}/packages/fedora.txt`
+    const dnf = (...args: ReadonlyArray<string>) => processes.run("sudo", ["dnf", ...args])
+
+    const installedNames = Effect.map(
+      processes.capture("rpm", ["--query", "--all", "--queryformat", "%{NAME}\\n"]),
+      (result) => new Set(result.stdout.split("\n").filter((line) => line !== ""))
+    )
+    const missing = listedButMissing(files, listFile, installedNames)
+
+    return PackageManager.of({
+      listFile,
+      listFormat: "plain",
+      missing,
+      installListed: Effect.gen(function*() {
+        const names = yield* missing
+        // Unlike apt, dnf installs the rest when one name is wrong.
+        if (names.length > 0) yield* dnf("install", "-y", "--quiet", "--skip-unavailable", ...names)
+      }),
+      refreshIndex: dnf("makecache", "--quiet"),
+      upgradeAll: dnf("upgrade", "-y"),
+      install: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("install", "-y", entry.name)),
+      // Without -y, dnf asks before it removes other packages that depend on this one.
+      uninstall: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("remove", entry.name)),
       isInstalled: (entry) => Effect.map(installedNames, (names) => names.has(entry.name))
     })
   })
@@ -150,5 +193,14 @@ const layerApt = Layer.effect(
 
 /** Layer that uses this machine's package manager. */
 export const layerPackageManager = Layer.unwrap(
-  Effect.map(Machine, (machine) => machine.os === "darwin" ? layerHomebrew : layerApt)
+  Effect.map(Machine, (machine) => {
+    switch (machine.os) {
+      case "darwin":
+        return layerHomebrew
+      case "debian":
+        return layerApt
+      case "fedora":
+        return layerDnf
+    }
+  })
 )

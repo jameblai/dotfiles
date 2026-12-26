@@ -58,7 +58,7 @@ const add = Command.make(
       if (entries.some((entry) => entry.name === name)) {
         return yield* output.success(`${name} is already in ${manager.listFile}`)
       }
-      const kind = cask ? "cask" : manager.listFormat === "brewfile" ? "formula" : "apt"
+      const kind = cask ? "cask" : manager.listFormat === "brewfile" ? "formula" : "plain"
       const entry: PackageEntry = { kind, name }
       yield* manager.install(entry)
       yield* writePackageList(addPackage(manager.listFormat, text, entry))
@@ -87,6 +87,6 @@ const remove = Command.make("remove", { name: nameArgument }, ({ name }) =>
 
 /** The `dot package` command. */
 export const packageCommand = Command.make("package").pipe(
-  Command.withDescription("Add or remove packages in packages/Brewfile or packages/debian.txt"),
+  Command.withDescription("Add or remove packages in packages/Brewfile, debian.txt or fedora.txt"),
   Command.withSubcommands([add, remove])
 )

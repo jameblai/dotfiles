@@ -1,8 +1,8 @@
 import { Option } from "effect"
 
-/** One package in the Brewfile or debian.txt. */
+/** One package in the Brewfile, debian.txt or fedora.txt. */
 export type PackageEntry =
-  | { readonly kind: "tap" | "formula" | "cask" | "apt"; readonly name: string }
+  | { readonly kind: "tap" | "formula" | "cask" | "plain"; readonly name: string }
   /** Mac App Store app. */
   | { readonly kind: "app"; readonly name: string; readonly id: string }
 
@@ -27,7 +27,7 @@ const parseBrewfileLine = (line: string): Option.Option<PackageEntry> => {
 
 const parsePlainLine = (line: string): Option.Option<PackageEntry> => {
   const name = line.replace(/#.*/u, "").trim()
-  return name === "" ? Option.none() : Option.some({ kind: "apt", name })
+  return name === "" ? Option.none() : Option.some({ kind: "plain", name })
 }
 
 const parseLine = (format: PackageListFormat, line: string) =>
@@ -35,7 +35,7 @@ const parseLine = (format: PackageListFormat, line: string) =>
 
 const formatLine = (entry: PackageEntry): string => {
   switch (entry.kind) {
-    case "apt":
+    case "plain":
       return entry.name
     case "app":
       return `mas "${entry.name}", id: ${entry.id}`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a new machine: perlica (macOS) or tsuzuri (Debian). Gets Bun, which dot runs on, and
+# Sets up a new machine: perlica (macOS), tsuzuri (Debian) or mela (Fedora). Gets Bun, which dot runs on, and
 # Homebrew on macOS, then runs "dot init". Safe to rerun.
 set -euo pipefail
 
@@ -18,8 +18,12 @@ case "$(uname -s)" in
     have bun || brew install bun
     ;;
   Linux)
-    if [[ ! -f /etc/debian_version ]]; then
-      echo "install.sh supports macOS and Debian." >&2
+    if [[ -f /etc/debian_version ]]; then
+      install_packages() { sudo apt-get update -qq && sudo apt-get install -y -qq "$@"; }
+    elif [[ -f /etc/fedora-release ]]; then
+      install_packages() { sudo dnf install -y --quiet "$@"; }
+    else
+      echo "install.sh supports macOS, Debian and Fedora." >&2
       exit 1
     fi
     # Older setups got Bun from npm through Vite+.
@@ -27,8 +31,7 @@ case "$(uname -s)" in
     if ! have bun; then
       # Bun's installer needs unzip.
       if ! have curl || ! have unzip; then
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq curl unzip
+        install_packages curl unzip
       fi
       # The installer adds Bun to the config of the shell in SHELL, and config.fish is a link into
       # this repo. It leaves an unknown shell alone.

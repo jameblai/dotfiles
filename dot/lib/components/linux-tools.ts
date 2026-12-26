@@ -6,9 +6,10 @@ import { HomeFiles } from "../home-files.ts"
 import { Machine } from "../machine.ts"
 import { Processes } from "../processes.ts"
 import { readLatestReleaseTag, unpackArchive } from "../release-downloads.ts"
+import { RemoteDownloads } from "../remote-downloads.ts"
 import { defineToolComponent } from "../tool-component.ts"
 
-// Tools the Brewfile covers on macOS, but that Debian lacks or ships too old.
+// Tools the Brewfile covers on macOS, but that Debian or Fedora lack or ship too old.
 
 const githubCliRepository: AptRepository = {
   name: "GitHub CLI",
@@ -21,7 +22,7 @@ const githubCliRepository: AptRepository = {
   packages: ["gh"]
 }
 
-/** GitHub CLI from GitHub's apt repository. The packages component upgrades it. */
+/** GitHub CLI from GitHub's apt repository. Fedora's own is new enough. The packages component upgrades it. */
 export const gh = defineToolComponent({
   name: "gh",
   title: "GitHub CLI",
@@ -128,7 +129,7 @@ const updateFromRelease = <E, R>(
     if (!versions.includes(tag.replace(/^v/u, ""))) yield* install
   })
 
-/** Neovim from its own releases, because init.lua needs 0.11 or later. */
+/** Neovim from its own releases, because init.lua needs 0.11 or later. Fedora's own is new enough. */
 export const neovim = defineToolComponent({
   name: "neovim",
   title: "Neovim",
@@ -147,7 +148,7 @@ export const neovim = defineToolComponent({
 export const forgejoCli = defineToolComponent({
   name: "forgejo-cli",
   title: "Forgejo CLI",
-  target: "debian",
+  target: "linux",
   requirement: "optional",
   location: { program: "fj" },
   installer: installForgejoCli,
@@ -158,7 +159,7 @@ export const forgejoCli = defineToolComponent({
 export const actionlint = defineToolComponent({
   name: "actionlint",
   title: "actionlint",
-  target: "debian",
+  target: "linux",
   requirement: "optional",
   location: { program: "actionlint" },
   installer: installActionlint,
@@ -172,7 +173,7 @@ export const actionlint = defineToolComponent({
 export const uv = defineToolComponent({
   name: "uv",
   title: "uv",
-  target: "debian",
+  target: "linux",
   requirement: "optional",
   location: { program: "uv" },
   installer: { url: "https://astral.sh/uv/install.sh", shell: "sh", env: { UV_NO_MODIFY_PATH: "1" } },
@@ -183,7 +184,7 @@ export const uv = defineToolComponent({
 export const basedpyright = defineToolComponent({
   name: "basedpyright",
   title: "basedpyright",
-  target: "debian",
+  target: "linux",
   requirement: "optional",
   location: { program: "basedpyright" },
   installer: Effect.flatMap(Processes, (processes) => processes.run("uv", ["tool", "install", "basedpyright"])),
@@ -194,10 +195,33 @@ export const basedpyright = defineToolComponent({
 export const hunk = defineToolComponent({
   name: "hunk",
   title: "Hunk",
-  target: "debian",
+  target: "linux",
   requirement: "optional",
   location: { program: "hunk" },
   installer: { url: "https://hunk.dev/install.sh", shell: "sh", env: { HUNK_NO_MODIFY_PATH: "1" } },
   // `hunk update` reruns the install script.
   updater: { program: "hunk", args: ["update"], env: { HUNK_NO_MODIFY_PATH: "1" } }
+})
+
+const starshipReleases = "https://api.github.com/repos/starship/starship/releases/latest"
+
+const installStarship = Effect.gen(function*() {
+  const machine = yield* Machine
+  const downloads = yield* RemoteDownloads
+  yield* downloads.runInstallScript({
+    url: "https://starship.rs/install.sh",
+    shell: "sh",
+    args: ["--yes", "--bin-dir", `${machine.home}/.local/bin`]
+  })
+})
+
+/** Starship, the prompt, which Fedora does not package. */
+export const starship = defineToolComponent({
+  name: "starship",
+  title: "Starship",
+  target: "fedora",
+  requirement: "optional",
+  location: { program: "starship" },
+  installer: installStarship,
+  updater: updateFromRelease({ url: starshipReleases, program: "starship", versionArgs: ["--version"] }, installStarship)
 })

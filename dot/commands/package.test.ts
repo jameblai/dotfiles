@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Command } from "effect/cli"
-import { makeTestMachine, perlica, tsuzuri } from "../tests/test-machine.ts"
+import { makeTestMachine, mela, perlica, tsuzuri } from "../tests/test-machine.ts"
 import { packageCommand } from "./package.ts"
 
 const runPackage = Command.runWith(packageCommand, { version: "test", renderErrors: false })
@@ -50,5 +50,13 @@ describe("dot package", () => {
     expect(await machine.runFailure(runPackage(["add", "iina", "--cask"]))).toMatchObject({
       _tag: "PackageKindUnsupported"
     })
+  })
+
+  test("on Fedora it uses dnf and fedora.txt", async () => {
+    using machine = makeTestMachine(mela)
+    machine.write("repo/packages/fedora.txt", "# why\ngit\n")
+    await machine.run(runPackage(["add", "htop"]))
+    expect(machine.calls()).toEqual(["sudo dnf install -y htop", "dnf install -y htop"])
+    expect(machine.read("repo/packages/fedora.txt")).toBe("# why\ngit\nhtop\n")
   })
 })

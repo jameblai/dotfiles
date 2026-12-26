@@ -27,7 +27,7 @@ const linkDebianNames = Effect.gen(function*() {
   }
 })
 
-/** Packages in packages/Brewfile on macOS, and in packages/debian.txt on Debian. */
+/** Packages in packages/Brewfile on macOS, packages/debian.txt on Debian and packages/fedora.txt on Fedora. */
 export const packages = defineComponent({
   name: "packages",
   title: "Packages",
@@ -36,7 +36,7 @@ export const packages = defineComponent({
   install: Effect.gen(function*() {
     const machine = yield* Machine
     const manager = yield* PackageManager
-    // A new Debian machine has no package index yet. brew refreshes its own. Offline, the
+    // A new Debian machine has no package index yet. brew and dnf refresh their own. Offline, the
     // packages may all be there already, so carry on and report what is missing.
     if (machine.os === "debian") {
       yield* Effect.catchTag(manager.refreshIndex, "CommandExitedNonZero", () => Effect.void)
