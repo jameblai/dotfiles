@@ -28,13 +28,14 @@ describe("selectComponents", () => {
 
   test("Fedora gets the Linux tools, and only those its own packages lack", async () => {
     const onMela = (await select(mela)).names
-    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code"]))
+    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code", "always-on"]))
     // Joining the docker group would give agents root without sudo's password.
     expect(onMela).not.toContain("docker")
     expect(onMela).not.toContain("gh")
     expect(onMela).not.toContain("neovim")
     expect(onMela).not.toContain("homebrew")
     expect((await select(tsuzuri)).names).not.toContain("starship")
+    expect((await select(tsuzuri)).names).not.toContain("always-on")
   })
 
   test("keeps run order and spacing-tolerant names for --only", async () => {

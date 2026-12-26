@@ -93,7 +93,7 @@ export const makeTestMachine = (host: TestHost): TestMachine => {
   mkdirSync(info.repo, { recursive: true })
   program("curl", curlScript)
   // Inert by default, so no test can reach the real machine through /usr/bin.
-  for (const name of ["killall", "chsh", "usermod", "defaults", "dscl", "getent", "systemctl", "apt-get", "dnf", "brew", "ssh"]) {
+  for (const name of ["killall", "chsh", "usermod", "defaults", "dscl", "getent", "systemctl", "loginctl", "apt-get", "dnf", "brew", "ssh"]) {
     program(name)
   }
   // Runs only stubs and tools that write where they are told.
