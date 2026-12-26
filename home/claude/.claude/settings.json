@@ -25,6 +25,7 @@
   },
   "enableWorkflows": true,
   "tui": "fullscreen",
+  "cleanupPeriodDays": 365,
   "theme": "custom:catppuccin-macchiato",
   "modelSettings": {
     "claude-fable-5-2": {

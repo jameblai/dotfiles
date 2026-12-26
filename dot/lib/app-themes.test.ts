@@ -50,7 +50,8 @@ describe("app settings", () => {
       trustedWorkspaces: ["/a"],
       toolPermission: "always-proceed",
       allowNonWorkspaceAccess: true,
-      artifactReviewPolicy: "always-proceed"
+      artifactReviewPolicy: "always-proceed",
+      historySize: -1
     })
   })
 })

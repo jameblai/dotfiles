@@ -19,7 +19,9 @@ export const withAntigravityDefaults = (settings: JsonSettings): JsonSettings =>
     ...kept,
     toolPermission: "always-proceed",
     allowNonWorkspaceAccess: true,
-    artifactReviewPolicy: "always-proceed"
+    artifactReviewPolicy: "always-proceed",
+    // Antigravity trims prompt history to 2000 entries by default; -1 keeps all of it.
+    historySize: -1
   }
 }
 
