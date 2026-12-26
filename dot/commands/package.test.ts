@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Command } from "effect/cli"
-import { makeTestMachine, mela, perlica, tsuzuri } from "../tests/test-machine.ts"
+import { makeTestMachine, express, perlica, tsuzuri } from "../tests/test-machine.ts"
 import { packageCommand } from "./package.ts"
 
 const runPackage = Command.runWith(packageCommand, { version: "test", renderErrors: false })
@@ -53,7 +53,7 @@ describe("dot package", () => {
   })
 
   test("on Fedora it uses dnf and fedora.txt", async () => {
-    using machine = makeTestMachine(mela)
+    using machine = makeTestMachine(express)
     machine.write("repo/packages/fedora.txt", "# why\ngit\n")
     await machine.run(runPackage(["add", "htop"]))
     expect(machine.calls()).toEqual(["sudo dnf install -y htop", "dnf install -y htop"])
@@ -61,7 +61,7 @@ describe("dot package", () => {
   })
 
   test("on Fedora, remove uninstalls the package that provides the listed name", async () => {
-    using machine = makeTestMachine(mela)
+    using machine = makeTestMachine(express)
     machine.write("repo/packages/fedora.txt", "git\npandoc\n")
     machine.program("rpm", "[ \"$3\" = --queryformat ] && echo pandoc-cli; exit 0")
     await machine.run(runPackage(["remove", "pandoc"]))

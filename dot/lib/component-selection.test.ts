@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { makeTestMachine, mela, perlica, tsuzuri } from "../tests/test-machine.ts"
+import { makeTestMachine, express, perlica, tsuzuri } from "../tests/test-machine.ts"
 import type { TestHost } from "../tests/test-machine.ts"
 import { componentRegistry } from "./component-registry.ts"
 import { selectComponents } from "./component-selection.ts"
@@ -27,13 +27,13 @@ describe("selectComponents", () => {
   })
 
   test("Fedora gets the Linux tools, and only those its own packages lack", async () => {
-    const onMela = (await select(mela)).names
-    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code"]))
+    const onExpress = (await select(express)).names
+    expect(onExpress).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code"]))
     // Joining the docker group would give agents root without sudo's password.
-    expect(onMela).not.toContain("docker")
-    expect(onMela).not.toContain("gh")
-    expect(onMela).not.toContain("neovim")
-    expect(onMela).not.toContain("homebrew")
+    expect(onExpress).not.toContain("docker")
+    expect(onExpress).not.toContain("gh")
+    expect(onExpress).not.toContain("neovim")
+    expect(onExpress).not.toContain("homebrew")
     expect((await select(tsuzuri)).names).not.toContain("starship")
   })
 

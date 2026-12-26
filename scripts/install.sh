@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a new machine: perlica (macOS), tsuzuri (Debian) or mela (Fedora). Gets Bun, which dot runs on, and
+# Sets up a new machine: perlica (macOS), tsuzuri (Debian) or express (Fedora). Gets Bun, which dot runs on, and
 # Homebrew on macOS, then runs "dot init". Safe to rerun.
 set -euo pipefail
 

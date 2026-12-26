@@ -85,7 +85,7 @@ const detectOs = Effect.gen(function*() {
   return yield* new UnsupportedMachine({
     platform: process.platform,
     message: `dot supports macOS, Debian and Fedora, not this machine (${process.platform}). ` +
-      "Run it on perlica, tsuzuri or mela."
+      "Run it on perlica, tsuzuri or express."
   })
 })
 

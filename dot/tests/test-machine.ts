@@ -155,5 +155,5 @@ export const perlica: TestHost = { os: "darwin", hostname: "perlica" }
 /** tsuzuri, the Debian machine. */
 export const tsuzuri: TestHost = { os: "debian", hostname: "tsuzuri" }
 
-/** mela, the Fedora machine. */
-export const mela: TestHost = { os: "fedora", hostname: "mela" }
+/** express, the Fedora machine. */
+export const express: TestHost = { os: "fedora", hostname: "express" }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { statSync } from "node:fs"
-import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
+import { makeTestMachine, express, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
 import { actionlint, docker, gh, hunk, neovim } from "./linux-tools.ts"
@@ -219,7 +219,7 @@ esac`
   })
 
   const makeDnfMachine = () => {
-    const machine = makeTestMachine(mela)
+    const machine = makeTestMachine(express)
     machine.write("repo/packages/fedora.txt", "# comment\nnope\nbat\ngcc-c++\njq\n")
     machine.write("installed", "jq\n")
     machine.program(
