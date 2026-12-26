@@ -40,5 +40,4 @@ agents/skills/synced/
 agents/skills/.trash/
 
 home/fish/.config/fish/completions/*.fish
-!home/fish/.config/fish/completions/wtcd.fish
 !home/fish/.config/fish/functions/history.fish

@@ -6,8 +6,6 @@ import { skills } from "./skills.ts"
 const makeSkillsMachine = () => {
   const machine = makeTestMachine(perlica)
   machine.write("repo/agents/skills/rex/SKILL.md", "ours\n")
-  machine.write("repo/agents/skills/worktrees/SKILL.md", "worktrees\n")
-  machine.write("repo/agents/skills/worktrees/scripts/wt", "wt\n")
   machine.write("repo/agents/skills/.trash/old/SKILL.md", "old\n")
   return machine
 }
@@ -20,7 +18,6 @@ describe("skills", () => {
     for (const directory of [".agents/skills", ".gemini/config/skills", ".claude/skills"]) {
       expect(machine.read(`home/${directory}/rex/SKILL.md`)).toBe("ours\n")
     }
-    expect(machine.read("home/.local/bin/wt")).toBe("wt\n")
     expect(machine.exists("home/.agents/skills/synced")).toBe(true)
     expect(machine.exists("home/.agents/skills/.trash")).toBe(false)
     expect((await machine.run(skills.check))[0]?.status).toBe("passed")
