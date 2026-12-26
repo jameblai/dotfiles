@@ -3,7 +3,6 @@
 # dot components (dot/lib/components), so they can update themselves.
 
 tap "anomalyco/tap"
-tap "usefulsoftwareco/tap"
 
 brew "actionlint"
 brew "age"
