@@ -370,6 +370,23 @@ describe("services on tsuzuri", () => {
   })
 })
 
+describe("services on mela", () => {
+  test("Rex comes from Superlogical's rpm repository and starts at boot", async () => {
+    using machine = makeTestMachine(mela)
+    // macOS's install has no -D.
+    machine.program("install", "shift 3; mkdir -p \"$(dirname \"$2\")\"; cp \"$1\" \"$2\"")
+    const rex = `${machine.info.systemRoot}/usr/bin/rex`
+    machine.program("dnf", `mkdir -p "$(dirname '${rex}')"; printf '#!/bin/sh\\n' > '${rex}'; chmod +x '${rex}'`)
+    machine.program("systemctl", "[ \"$2\" = is-enabled ] && exit 1; exit 0")
+    await machine.run(rexServer.install)
+    expect(machine.read("etc/yum.repos.d/rex.repo")).toContain("rpm/snapshot/$basearch")
+    expect(machine.calls().filter((call) => /^(dnf|systemctl --user enable)/u.test(call))).toEqual([
+      "dnf install -y rex",
+      "systemctl --user enable rex.service"
+    ])
+  })
+})
+
 describe("perlica", () => {
   test("the Rex theme is recognized in the app's own settings", async () => {
     using machine = makeTestMachine(perlica)

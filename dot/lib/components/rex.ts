@@ -90,6 +90,49 @@ const rexRepository: AptRepository = {
   installFlags: ["--allow-downgrades"]
 }
 
+// Superlogical's rpm repository file, on the snapshot channel like the apt one.
+const rexRpmRepositoryFile = "/etc/yum.repos.d/rex.repo"
+const rexRpmRepository = [
+  "[rex]",
+  "name=Rex (snapshot)",
+  "baseurl=https://pkgs.superlogical.com/rex/rpm/snapshot/$basearch",
+  "enabled=1",
+  "gpgcheck=1",
+  "repo_gpgcheck=1",
+  "gpgkey=https://pkgs.superlogical.com/rex/keys/rex.asc",
+  ""
+].join("\n")
+
+const installRexOnFedora = Effect.gen(function*() {
+  const machine = yield* Machine
+  const files = yield* HomeFiles
+  const processes = yield* Processes
+  const staging = `${machine.home}/.local/state/dot/rpm-${process.pid}`
+  yield* Effect.gen(function*() {
+    yield* files.ensureDirectory(staging)
+    yield* files.replaceText(`${staging}/rex.repo`, rexRpmRepository, { newFileMode: 0o644 })
+    // sudo cannot write through our own file service, so stage the file and install it.
+    yield* processes.run("sudo", [
+      "install",
+      "-D",
+      "-m",
+      "0644",
+      `${staging}/rex.repo`,
+      systemPath(machine, rexRpmRepositoryFile)
+    ])
+  }).pipe(Effect.ensuring(Effect.ignore(files.remove(staging))))
+  // -y also accepts Superlogical's signing key, which the repository file names.
+  yield* processes.run("sudo", ["dnf", "install", "-y", "rex"])
+})
+
+const hasRexRepository = Effect.gen(function*() {
+  const machine = yield* Machine
+  const files = yield* HomeFiles
+  return machine.os === "fedora"
+    ? yield* files.exists(systemPath(machine, rexRpmRepositoryFile))
+    : yield* hasAptRepository(machine, rexRepository)
+})
+
 const oldRexProblem = "Rex still runs from /usr/local/bin, not from its package"
 const switchRex = "Switching ends every program in its sessions. When ready, run: dot update --only rex-server"
 
@@ -100,8 +143,8 @@ const setUpRexServer = Effect.fnUntraced(function*(request: UpdateRequest) {
   const packagedRex = systemPath(machine, "/usr/bin/rex")
   const oldRex = systemPath(machine, "/usr/local/bin/rex")
 
-  if (!(yield* hasAptRepository(machine, rexRepository)) || !(yield* files.exists(packagedRex))) {
-    yield* installFromAptRepository(rexRepository)
+  if (!(yield* hasRexRepository) || !(yield* files.exists(packagedRex))) {
+    yield* machine.os === "fedora" ? installRexOnFedora : installFromAptRepository(rexRepository)
   }
   if (yield* files.exists(oldRex)) {
     // Stopping the old server ends every program in its sessions.
@@ -123,11 +166,11 @@ const setUpRexServer = Effect.fnUntraced(function*(request: UpdateRequest) {
   return complete
 })
 
-/** Rex server on tsuzuri, from its apt package. The packages component upgrades it. */
+/** Rex server on tsuzuri and mela, from its apt or rpm package. The packages component upgrades it. */
 export const rexServer = defineComponent({
   name: "rex-server",
   title: "Rex server",
-  target: { hosts: ["tsuzuri"] },
+  target: { hosts: ["tsuzuri", "mela"] },
   requirement: "optional",
   install: setUpRexServer("named"),
   update: setUpRexServer,
