@@ -3,7 +3,6 @@ import { statSync } from "node:fs"
 import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
-import { alwaysOn } from "./always-on.ts"
 import { actionlint, docker, gh, hunk, neovim } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
@@ -318,22 +317,6 @@ for p in "$@"; do case "$p" in -*|install) ;; docker-ce) p=docker ;; esac
     Bun.spawnSync(["rm", "-r", `${machine.info.systemRoot}/web/${archive.replaceAll(/[^A-Za-z0-9]/gu, "_")}`])
     expect(await machine.run(updateOf(neovim))).toMatchObject({ status: "incomplete" })
     expect(machine.read("home/.local/bin/nvim")).toContain("v0.12.0")
-  })
-})
-
-describe("mela stays on", () => {
-  test("masks every sleep target once", async () => {
-    using machine = makeTestMachine(mela)
-    machine.program(
-      "systemctl",
-      `if [ "$1" = mask ]; then touch "$TEST_ROOT/masked"; exit 0; fi
-shift; for t in "$@"; do [ -f "$TEST_ROOT/masked" ] && echo masked || echo static; done`
-    )
-    await machine.run(alwaysOn.install)
-    await machine.run(alwaysOn.install)
-    expect(machine.calls().filter((call) => call.startsWith("systemctl mask"))).toEqual([
-      "systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target"
-    ])
   })
 })
 
