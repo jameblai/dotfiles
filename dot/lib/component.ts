@@ -1,7 +1,7 @@
 import type { Effect } from "effect"
 import type { AptRepositoryRejected } from "./apt-repositories.ts"
 import type { FileAccessFailed, HomeFiles, LinkBlockedByDirectory } from "./home-files.ts"
-import type { Machine, MachineInfo } from "./machine.ts"
+import type { Machine, MachineInfo, MachineOs } from "./machine.ts"
 import type { MacosDefaults, MacosDefaultsFailed } from "./macos-defaults.ts"
 import type { PackageManager } from "./package-manager.ts"
 import type { CommandExitedNonZero, CommandNotStarted, Processes } from "./processes.ts"
@@ -12,8 +12,8 @@ import type { TerminalOutput } from "./terminal-output.ts"
 import type { StowRejected } from "./components/stow.ts"
 import type { ToolStillMissing } from "./tool-component.ts"
 
-/** Machines a component runs on: every one, one operating system, or one host. */
-export type Target = "all" | "darwin" | "debian" | { readonly host: string }
+/** Machines a component runs on: every one, one operating system, Debian and Fedora, or some hosts. */
+export type Target = "all" | MachineOs | "linux" | { readonly hosts: ReadonlyArray<string> }
 
 /** What a failure does to the run: a required one stops it, an optional one is recorded. */
 export type Requirement = "required" | "optional"
@@ -108,8 +108,11 @@ export const failed = (problem: string, nextStep: string) => ({ status: "failed"
 export const defineComponent = <const Name extends string>(component: Component<Name>): Component<Name> => component
 
 /** Reports whether a component runs on this machine. */
-export const runsOn = (target: Target, machine: MachineInfo): boolean =>
-  target === "all" || (typeof target === "string" ? target === machine.os : target.host === machine.hostname)
+export const runsOn = (target: Target, machine: MachineInfo): boolean => {
+  if (typeof target !== "string") return target.hosts.includes(machine.hostname)
+  if (target === "linux") return machine.os !== "darwin"
+  return target === "all" || target === machine.os
+}
 
 /** Returns a target as text for tables and messages. */
-export const formatTarget = (target: Target): string => typeof target === "string" ? target : target.host
+export const formatTarget = (target: Target): string => typeof target === "string" ? target : target.hosts.join(", ")

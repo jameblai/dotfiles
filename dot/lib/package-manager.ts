@@ -16,7 +16,7 @@ export class PackageKindUnsupported extends Schema.TaggedError<PackageKindUnsupp
 
 type CommandFailure = CommandExitedNonZero | CommandNotStarted
 
-/** Service over the machine's package manager: Homebrew on macOS, apt on Debian. */
+/** Service over the machine's package manager: Homebrew on macOS, apt on Debian, dnf on Fedora. */
 export class PackageManager extends Context.Service<PackageManager, {
   /** Package list this machine installs from. */
   readonly listFile: string
@@ -95,6 +95,11 @@ const layerHomebrew = Layer.effect(
   })
 )
 
+const requirePlain = (entry: PackageEntry, manager: string) =>
+  entry.kind === "plain"
+    ? Effect.void
+    : Effect.fail(kindUnsupported(entry, `Only Homebrew has casks, not ${manager}. Leave out --cask.`))
+
 const layerApt = Layer.effect(
   PackageManager,
   Effect.gen(function*() {
@@ -120,10 +125,6 @@ const layerApt = Layer.effect(
         .filter((name) => !installed.has(name))
     })
 
-    const requireApt = (entry: PackageEntry) =>
-      entry.kind === "apt"
-        ? Effect.void
-        : Effect.fail(kindUnsupported(entry, `The package ${entry.name} is not an apt package. Leave out --cask.`))
 
     return PackageManager.of({
       listFile,
@@ -140,15 +141,73 @@ const layerApt = Layer.effect(
       }),
       refreshIndex: apt("update", "-qq"),
       upgradeAll: apt("upgrade", "-y"),
-      install: (entry) => Effect.andThen(requireApt(entry), apt("install", "-y", entry.name)),
+      install: (entry) => Effect.andThen(requirePlain(entry, "apt"), apt("install", "-y", entry.name)),
       // Without -y, apt asks before it removes other packages that depend on this one.
-      uninstall: (entry) => Effect.andThen(requireApt(entry), apt("remove", entry.name)),
+      uninstall: (entry) => Effect.andThen(requirePlain(entry, "apt"), apt("remove", entry.name)),
       isInstalled: (entry) => Effect.map(installedNames, (names) => names.has(entry.name))
+    })
+  })
+)
+
+const layerDnf = Layer.effect(
+  PackageManager,
+  Effect.gen(function*() {
+    const machine = yield* Machine
+    const processes = yield* Processes
+    const files = yield* HomeFiles
+    const listFile = `${machine.repo}/packages/fedora.txt`
+    const dnf = (...args: ReadonlyArray<string>) => processes.run("sudo", ["dnf", ...args])
+
+    // Asks what provides each name, so a listed name such as pandoc counts when pandoc-cli provides it.
+    const missing = Effect.gen(function*() {
+      const text = yield* files.readText(listFile)
+      const names = parsePackageList("plain", Option.getOrElse(text, () => "")).map((entry) => entry.name)
+      if (names.length === 0) return []
+      // rpm translates its messages, and the one parsed below must be in English.
+      const result = yield* processes.capture("rpm", ["--query", "--whatprovides", ...names], { env: { LC_ALL: "C" } })
+      return `${result.stdout}\n${result.stderr}`.split("\n").flatMap((line) => {
+        const name = /^no package provides (.+)$/u.exec(line.trim())?.[1]
+        return name === undefined ? [] : [name]
+      })
+    })
+
+    return PackageManager.of({
+      listFile,
+      listFormat: "plain",
+      missing,
+      installListed: Effect.gen(function*() {
+        const names = yield* missing
+        // Unlike apt, dnf installs the rest when one name is wrong or conflicts with an installed package.
+        if (names.length > 0) yield* dnf("install", "-y", "--quiet", "--skip-unavailable", "--skip-broken", ...names)
+      }),
+      refreshIndex: dnf("makecache", "--quiet"),
+      upgradeAll: dnf("upgrade", "-y"),
+      install: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("install", "-y", entry.name)),
+      // dnf removes only by package name, so pandoc becomes the pandoc-cli that provides it.
+      uninstall: (entry) =>
+        Effect.gen(function*() {
+          yield* requirePlain(entry, "dnf")
+          const owner = yield* processes.capture("rpm", ["--query", "--whatprovides", "--queryformat", "%{NAME}\\n", entry.name])
+          const name = (owner.exitCode === 0 && owner.stdout.split("\n")[0]?.trim()) || entry.name
+          // Without -y, dnf asks before it removes other packages that depend on this one.
+          yield* dnf("remove", name)
+        }),
+      isInstalled: (entry) =>
+        Effect.map(processes.capture("rpm", ["--query", "--whatprovides", entry.name]), (result) => result.exitCode === 0)
     })
   })
 )
 
 /** Layer that uses this machine's package manager. */
 export const layerPackageManager = Layer.unwrap(
-  Effect.map(Machine, (machine) => machine.os === "darwin" ? layerHomebrew : layerApt)
+  Effect.map(Machine, (machine) => {
+    switch (machine.os) {
+      case "darwin":
+        return layerHomebrew
+      case "debian":
+        return layerApt
+      case "fedora":
+        return layerDnf
+    }
+  })
 )

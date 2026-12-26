@@ -127,7 +127,7 @@ const setUpRexServer = Effect.fnUntraced(function*(request: UpdateRequest) {
 export const rexServer = defineComponent({
   name: "rex-server",
   title: "Rex server",
-  target: { host: "tsuzuri" },
+  target: { hosts: ["tsuzuri"] },
   requirement: "optional",
   install: setUpRexServer("named"),
   update: setUpRexServer,

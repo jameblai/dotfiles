@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { statSync } from "node:fs"
-import { makeTestMachine, perlica, tsuzuri } from "../../tests/test-machine.ts"
+import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
-import { actionlint, docker, gh, hunk, neovim } from "./debian-tools.ts"
+import { actionlint, docker, gh, hunk, neovim } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
 import { rexServer, rexTheme } from "./rex.ts"
@@ -216,6 +216,32 @@ esac`
     machine.write("installed", "nope\nbat\nfd-find\njq\n")
     machine.program("apt-get", "exit 100")
     expect(await machine.run(packages.install)).toEqual({ status: "complete" })
+  })
+
+  const makeDnfMachine = () => {
+    const machine = makeTestMachine(mela)
+    machine.write("repo/packages/fedora.txt", "# comment\nnope\nbat\ngcc-c++\njq\n")
+    machine.write("installed", "jq\n")
+    machine.program(
+      "rpm",
+      `shift 2; for p in "$@"; do grep -qx "$p" "$TEST_ROOT/installed" || echo "no package provides $p"; done`
+    )
+    machine.program(
+      "dnf",
+      `[ "$1" = install ] || exit 0
+for p in "$@"; do case "$p" in -*|install|nope) ;; *) echo "$p" >> "$TEST_ROOT/installed" ;; esac; done`
+    )
+    return machine
+  }
+
+  test("on Fedora, dnf skips an unknown name, and the rest install", async () => {
+    using machine = makeDnfMachine()
+    expect(await machine.run(packages.install)).toMatchObject({ problem: "1 not installed: nope" })
+    expect(machine.calls().filter((call) => call.includes("dnf"))).toEqual([
+      "sudo dnf install -y --quiet --skip-unavailable --skip-broken nope bat gcc-c++",
+      "dnf install -y --quiet --skip-unavailable --skip-broken nope bat gcc-c++"
+    ])
+    expect(machine.read("installed")).toBe("jq\nbat\ngcc-c++\n")
   })
 })
 

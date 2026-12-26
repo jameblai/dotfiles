@@ -36,11 +36,11 @@ const installMissing = Effect.gen(function*() {
   return complete
 })
 
-/** T3 Code as a user service on tsuzuri. perlica has the desktop app. */
+/** T3 Code as a user service on tsuzuri and mela. perlica has the desktop app. */
 export const t3code = defineComponent({
   name: "t3code",
   title: "T3 Code",
-  target: { host: "tsuzuri" },
+  target: { hosts: ["tsuzuri", "mela"] },
   requirement: "optional",
   install: installMissing,
   update: (request: UpdateRequest) =>

@@ -42,7 +42,7 @@ describe("Brewfile", () => {
 
 describe("debian.txt", () => {
   test("adds in order and keeps the comments", () => {
-    const entry = { kind: "apt", name: "htop" } as const
+    const entry = { kind: "plain", name: "htop" } as const
     const text = addPackage("plain", debianList, entry)
     expect(added(debianList, text)).toEqual([["git", "htop", "imagemagick"]])
     expect(removePackage("plain", text, entry)).toBe(debianList)

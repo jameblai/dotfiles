@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { makeTestMachine, perlica, tsuzuri } from "../tests/test-machine.ts"
+import { makeTestMachine, mela, perlica, tsuzuri } from "../tests/test-machine.ts"
 import type { TestHost } from "../tests/test-machine.ts"
 import { componentRegistry } from "./component-registry.ts"
 import { selectComponents } from "./component-selection.ts"
@@ -24,6 +24,17 @@ describe("selectComponents", () => {
     expect(onTsuzuri).toContain("t3code")
     expect(onTsuzuri).not.toContain("homebrew")
     expect((await select({ os: "debian", hostname: "another-vm" })).names).not.toContain("t3code")
+  })
+
+  test("Fedora gets the Linux tools, and only those its own packages lack", async () => {
+    const onMela = (await select(mela)).names
+    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code"]))
+    // Joining the docker group would give agents root without sudo's password.
+    expect(onMela).not.toContain("docker")
+    expect(onMela).not.toContain("gh")
+    expect(onMela).not.toContain("neovim")
+    expect(onMela).not.toContain("homebrew")
+    expect((await select(tsuzuri)).names).not.toContain("starship")
   })
 
   test("keeps run order and spacing-tolerant names for --only", async () => {

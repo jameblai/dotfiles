@@ -2,7 +2,7 @@ import { Config, Context, Effect, FileSystem, Layer, Option, Schema } from "effe
 import { hostname, userInfo } from "node:os"
 
 /** Operating systems dot sets up. */
-export type MachineOs = "darwin" | "debian"
+export type MachineOs = "darwin" | "debian" | "fedora"
 
 /** Facts about the machine dot runs on, read once at startup. */
 export interface MachineInfo {
@@ -79,11 +79,13 @@ const EnvironmentConfig = Config.all({
 const detectOs = Effect.gen(function*() {
   if (process.platform === "darwin") return "darwin" as const
   const files = yield* FileSystem.FileSystem
-  const isDebian = yield* files.exists("/etc/debian_version").pipe(Effect.orElseSucceed(() => false))
-  if (process.platform === "linux" && isDebian) return "debian" as const
+  const has = (path: string) => files.exists(path).pipe(Effect.orElseSucceed(() => false))
+  if (process.platform === "linux" && (yield* has("/etc/debian_version"))) return "debian" as const
+  if (process.platform === "linux" && (yield* has("/etc/fedora-release"))) return "fedora" as const
   return yield* new UnsupportedMachine({
     platform: process.platform,
-    message: `dot supports macOS and Debian, not this machine (${process.platform}). Run it on perlica or tsuzuri.`
+    message: `dot supports macOS, Debian and Fedora, not this machine (${process.platform}). ` +
+      "Run it on perlica, tsuzuri or mela."
   })
 })
 

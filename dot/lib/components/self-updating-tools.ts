@@ -23,7 +23,7 @@ const updateBun = Effect.gen(function*() {
 export const bun = defineToolComponent({
   name: "bun",
   title: "Bun",
-  target: "debian",
+  target: "linux",
   requirement: "required",
   location: { program: "bun" },
   // The installer edits the config of the shell in SHELL, and leaves an unknown one alone.
