@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.11.0",
+  "lastChangelogVersion": "1.12.0",
   "packages": [
     "ssh://git@git.blair.nz/jamesblair/pi-claude-cli.git",
     "git:github.com/dmmulroy/pi-web-tools",
