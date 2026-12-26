@@ -34,8 +34,7 @@ const skillLinks = Effect.gen(function*() {
 // from the Claude app land in agents/skills/synced through it, so other agents need that too.
 const fixedLinks = Effect.map(Machine, (machine): ReadonlyArray<SkillLink> => [
   { target: `${machine.repo}/agents/skills`, path: `${machine.home}/.claude/skills` },
-  { target: `${machine.repo}/agents/skills/synced`, path: `${machine.home}/.agents/skills/synced` },
-  { target: `${machine.repo}/agents/skills/worktrees/scripts/wt`, path: `${machine.home}/.local/bin/wt` }
+  { target: `${machine.repo}/agents/skills/synced`, path: `${machine.home}/.agents/skills/synced` }
 ])
 
 // Drops links to skills that were removed from the repo or moved.
