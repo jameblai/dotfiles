@@ -102,6 +102,8 @@ const removeNpmCodex = Effect.gen(function*() {
     }
     for (const version of yield* files.listDirectory(`${vpHome}/js_runtime/node`)) {
       const runtime = `${vpHome}/js_runtime/node/${version}`
+      // Vite+ keeps a lock file beside each runtime, such as 24.24.0.lock, and looking inside a file fails.
+      if ((yield* files.kindOf(runtime)) !== "directory") continue
       if (!(yield* files.exists(`${runtime}/lib/node_modules/${npmPackage}`))) continue
       yield* processes.run(`${runtime}/bin/node`, [
         `${runtime}/lib/node_modules/npm/bin/npm-cli.js`,

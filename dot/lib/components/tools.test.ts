@@ -152,6 +152,18 @@ describe("themed tools", () => {
     expect(machine.calls()).toEqual(["npm uninstall -g @openai/codex", "installed"])
     expect(statSync(`${machine.info.home}/.codex/config.toml`).mode & 0o777).toBe(0o600)
   })
+
+  test("Codex installs beside the lock files Vite+ keeps next to each Node.js runtime", async () => {
+    using machine = makeTestMachine(mela)
+    const runtimes = "home/.local/share/vite-plus/js_runtime/node"
+    machine.write(`${runtimes}/24.24.0/bin/node`, "")
+    machine.write(`${runtimes}/24.24.0.lock`, "")
+    machine.serve(
+      "https://chatgpt.com/codex/install.sh",
+      withInstallerPaths(machine, "mkdir -p \"$HOME/.local/bin\"; touch \"$HOME/.local/bin/codex\"\n")
+    )
+    expect(await machine.run(codex.install)).toEqual({ status: "complete" })
+  })
 })
 
 describe("packages", () => {
