@@ -4,7 +4,7 @@
   "attribution": {
     "pr": ""
   },
-  "model": "fable",
+  "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "plugin-authoring": "off"
@@ -24,12 +24,12 @@
     ]
   },
   "enableWorkflows": true,
-  "tui": "fullscreen",
-  "cleanupPeriodDays": 365,
-  "theme": "custom:catppuccin-macchiato",
   "modelSettings": {
     "claude-fable-5-2": {
       "effortLevel": "high"
     }
-  }
+  },
+  "tui": "fullscreen",
+  "cleanupPeriodDays": 365,
+  "theme": "custom:catppuccin-macchiato"
 }
