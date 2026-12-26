@@ -1,7 +1,6 @@
 ---
 name: full-stop
 description: Take the current change to a reviewed, green PR, and stop before merging.
-disable-model-invocation: true
 ---
 
 # Full Stop
