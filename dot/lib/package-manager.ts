@@ -163,7 +163,8 @@ const layerDnf = Layer.effect(
       const text = yield* files.readText(listFile)
       const names = parsePackageList("plain", Option.getOrElse(text, () => "")).map((entry) => entry.name)
       if (names.length === 0) return []
-      const result = yield* processes.capture("rpm", ["--query", "--whatprovides", ...names])
+      // rpm translates its messages, and the one parsed below must be in English.
+      const result = yield* processes.capture("rpm", ["--query", "--whatprovides", ...names], { env: { LC_ALL: "C" } })
       return `${result.stdout}\n${result.stderr}`.split("\n").flatMap((line) => {
         const name = /^no package provides (.+)$/u.exec(line.trim())?.[1]
         return name === undefined ? [] : [name]
@@ -182,8 +183,15 @@ const layerDnf = Layer.effect(
       refreshIndex: dnf("makecache", "--quiet"),
       upgradeAll: dnf("upgrade", "-y"),
       install: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("install", "-y", entry.name)),
-      // Without -y, dnf asks before it removes other packages that depend on this one.
-      uninstall: (entry) => Effect.andThen(requirePlain(entry, "dnf"), dnf("remove", entry.name)),
+      // dnf removes only by package name, so pandoc becomes the pandoc-cli that provides it.
+      uninstall: (entry) =>
+        Effect.gen(function*() {
+          yield* requirePlain(entry, "dnf")
+          const owner = yield* processes.capture("rpm", ["--query", "--whatprovides", "--queryformat", "%{NAME}\\n", entry.name])
+          const name = (owner.exitCode === 0 && owner.stdout.split("\n")[0]?.trim()) || entry.name
+          // Without -y, dnf asks before it removes other packages that depend on this one.
+          yield* dnf("remove", name)
+        }),
       isInstalled: (entry) =>
         Effect.map(processes.capture("rpm", ["--query", "--whatprovides", entry.name]), (result) => result.exitCode === 0)
     })

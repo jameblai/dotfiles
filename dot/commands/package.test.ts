@@ -59,4 +59,13 @@ describe("dot package", () => {
     expect(machine.calls()).toEqual(["sudo dnf install -y htop", "dnf install -y htop"])
     expect(machine.read("repo/packages/fedora.txt")).toBe("# why\ngit\nhtop\n")
   })
+
+  test("on Fedora, remove uninstalls the package that provides the listed name", async () => {
+    using machine = makeTestMachine(mela)
+    machine.write("repo/packages/fedora.txt", "git\npandoc\n")
+    machine.program("rpm", "[ \"$3\" = --queryformat ] && echo pandoc-cli; exit 0")
+    await machine.run(runPackage(["remove", "pandoc"]))
+    expect(machine.calls().filter((call) => call.startsWith("dnf"))).toEqual(["dnf remove pandoc-cli"])
+    expect(machine.read("repo/packages/fedora.txt")).toBe("git\n")
+  })
 })
