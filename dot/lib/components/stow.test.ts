@@ -25,10 +25,12 @@ describe.skipIf(realStow === null)("stow", () => {
     expect(machine.read("home/.pi/skills/cua/SKILL.md")).toBe("cua\n")
   })
 
-  test("leaves the Cua skill out on Debian", async () => {
+  test("leaves the Cua skill and Tinycast settings out on Debian", async () => {
     using machine = makeStowMachine(tsuzuri)
+    machine.write("repo/home/tinycast/.config/tinycast/settings.json", "{}\n")
     await machine.run(stow.install)
     expect(machine.exists("home/.pi/skills/cua/SKILL.md")).toBe(false)
+    expect(machine.exists("home/.config/tinycast/settings.json")).toBe(false)
   })
 
   test("replaces Antigravity's empty config, which blocks stow", async () => {

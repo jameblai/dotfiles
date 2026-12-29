@@ -18,8 +18,8 @@ const stowArgs = Effect.fnUntraced(function*(...mode: ReadonlyArray<string>) {
   const packages: Array<string> = []
   for (const name of names) {
     if ((yield* files.kindOf(`${machine.repo}/home/${name}`)) !== "directory") continue
-    // The Cua skill is for a local desktop, which only macOS has.
-    if (name === "pi-cua" && machine.os !== "darwin") continue
+    // The Cua skill is for a local desktop, which only macOS has. Tinycast is a macOS app.
+    if ((name === "pi-cua" || name === "tinycast") && machine.os !== "darwin") continue
     packages.push(name)
   }
   return ["--no-folding", ...mode, "--dir", `${machine.repo}/home`, "--target", machine.home, ...packages]
