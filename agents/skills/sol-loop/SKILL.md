@@ -13,8 +13,8 @@ scope creep.
 ## Reviewer
 
 Use the newest GPT Sol model available, at high effort, unless the user names
-another model. Run one reviewer at a time, through the first of these that can
-reach it:
+another model. Start a new reviewer in a fresh context for every round and every
+loop. Run one at a time, through the first of these that can reach it:
 
 1. **The harness's own delegation or subagent tool.** Prefer this even when a
    CLI would work: the user can then see and steer the review next to this
@@ -92,8 +92,8 @@ from review fixes, stop and check with the user before doing more.
 Run another round only if a blocker or `should` is still open, or if behavior
 code changed after the last review.
 
-Follow up with the same reviewer, or send a fresh one the original brief, with
-what you fixed or disputed (with evidence) and the diff since the last round.
+Send the new reviewer the original brief, the earlier findings with their IDs,
+what you fixed or disputed (with evidence), and the diff since the last round.
 Ask it to check only open findings and changed code, and mark each old ID as
 `resolved` or `still open: <reason>`.
 
