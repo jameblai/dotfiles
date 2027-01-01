@@ -20,7 +20,7 @@ describe("Brewfile", () => {
     expect(added(brewfile, formula)).toEqual([["brew \"imagemagick\"", "brew \"jless\"", "brew \"jq\""]])
     // anomalyco/tap/hex is sorted as hex.
     const cask = addPackage("brewfile", brewfile, { kind: "cask", name: "iina" })
-    expect(added(brewfile, cask)).toEqual([["cask \"anomalyco/tap/hex\"", "cask \"iina\"", "cask \"jellyfin-media-player\""]])
+    expect(added(brewfile, cask)).toEqual([["cask \"anomalyco/tap/hex\"", "cask \"iina\"", "cask \"linearmouse\""]])
   })
 
   test("adds after the last entry of its kind, not at the end of the file", () => {
