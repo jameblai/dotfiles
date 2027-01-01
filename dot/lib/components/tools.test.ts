@@ -421,7 +421,8 @@ describe("services on mela", () => {
 })
 
 describe("perlica", () => {
-  test("the Rex theme is recognized in the app's own settings", async () => {
+  // plutil comes with macOS only.
+  test.skipIf(Bun.which("plutil") === null)("the Rex theme is recognized in the app's own settings", async () => {
     using machine = makeTestMachine(perlica)
     const rex = "home/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
     machine.write(rex, "")

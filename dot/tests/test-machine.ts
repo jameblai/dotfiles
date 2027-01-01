@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun"
 import { Effect, Exit, Layer, Option } from "effect"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { ComponentServices } from "../lib/component.ts"
@@ -47,6 +47,13 @@ export interface TestMachine extends Disposable {
   ) => Promise<E>
 }
 
+// The only real programs on the temporary PATH. All of /usr/bin would let tools installed on this
+// machine, such as gh, pass for tools on the test machine.
+const realPrograms = [
+  "bash", "cat", "chmod", "cp", "dirname", "env", "git", "grep", "gzip", "id", "mkdir", "mv", "perl", "plutil", "rm", "sed",
+  "sh", "ssh-keygen", "tar", "tee", "touch", "tr"
+]
+
 const curlScript = `
 output=""; url=""
 while [ $# -gt 0 ]; do
@@ -84,15 +91,20 @@ export const makeTestMachine = (host: TestHost): TestMachine => {
     home: `${root}/home`,
     repo: `${root}/repo`,
     configHome: `${root}/home/.config`,
-    path: `${root}/home/.local/bin:${root}/bin:/usr/bin:/bin`,
+    path: `${root}/home/.local/bin:${root}/bin:${root}/real-bin`,
     editor: "nvim",
     systemRoot: root,
     restartedBy: Option.none()
   }
   mkdirSync(info.home, { recursive: true })
   mkdirSync(info.repo, { recursive: true })
+  mkdirSync(at("real-bin"))
+  for (const name of realPrograms) {
+    const path = Bun.which(name, { PATH: "/usr/bin:/bin" })
+    if (path !== null) symlinkSync(path, at(`real-bin/${name}`))
+  }
   program("curl", curlScript)
-  // Inert by default, so no test can reach the real machine through /usr/bin.
+  // Inert by default, for programs that would change the real machine.
   for (const name of ["killall", "chsh", "usermod", "defaults", "dscl", "getent", "systemctl", "loginctl", "apt-get", "dnf", "brew", "ssh"]) {
     program(name)
   }
