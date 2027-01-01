@@ -53,6 +53,12 @@ const curlArgs = [
   "20"
 ]
 
+const codebergUserAgent = "dot/1.0 (+https://git.blair.nz/jamesblair/dotfiles)"
+
+// Codeberg's API answers 403 to curl's default user agent, so tell it who is asking.
+const curlArgsFor = (url: string) =>
+  url.startsWith("https://codeberg.org/") ? [...curlArgs, "--user-agent", codebergUserAgent] : curlArgs
+
 /** Layer that downloads with curl. */
 export const layerRemoteDownloads = Layer.effect(
   RemoteDownloads,
@@ -61,7 +67,7 @@ export const layerRemoteDownloads = Layer.effect(
     const files = yield* FileSystem.FileSystem
 
     const readText = Effect.fnUntraced(function*(url: string) {
-      const result = yield* processes.capture("curl", [...curlArgs, url])
+      const result = yield* processes.capture("curl", [...curlArgsFor(url), url])
       if (result.exitCode === 0) return result.stdout
       return yield* downloadFailed(url, result.stderr)
     })
@@ -75,7 +81,7 @@ export const layerRemoteDownloads = Layer.effect(
     return RemoteDownloads.of({
       readText,
       saveTo: Effect.fnUntraced(function*(url, path) {
-        const result = yield* processes.capture("curl", [...curlArgs, "-o", path, url])
+        const result = yield* processes.capture("curl", [...curlArgsFor(url), "-o", path, url])
         if (result.exitCode !== 0) return yield* downloadFailed(url, result.stderr)
       }),
       runInstallScript: Effect.fnUntraced(function*(script) {

@@ -3,7 +3,7 @@ import { statSync } from "node:fs"
 import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
-import { actionlint, docker, gh, hunk, neovim } from "./linux-tools.ts"
+import { actionlint, docker, forgejoCli, gh, hunk, neovim } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
 import { rexServer, rexTheme } from "./rex.ts"
@@ -318,6 +318,27 @@ for p in "$@"; do case "$p" in -*|install) ;; docker-ce) p=docker ;; esac
     makeArchive(machine, download("1.7.10"), "actionlint", "#!/bin/sh\necho 1.7.10\n")
     await machine.run(updateOf(actionlint))
     expect(machine.read("home/.local/bin/actionlint")).toContain("1.7.10")
+  })
+
+  test("dot names itself to Codeberg, and only to Codeberg", async () => {
+    using machine = makeDebianMachine()
+    machine.serve(
+      "https://codeberg.org/api/v1/repos/forgejo-contrib/forgejo-cli/releases/latest",
+      "{\"tag_name\":\"v0.7.0\"}"
+    )
+    makeArchive(
+      machine,
+      "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.7.0/forgejo-cli-x86_64-linux.tar.gz",
+      "fj",
+      "#!/bin/sh\necho fj v0.7.0\n"
+    )
+    await machine.run(forgejoCli.install)
+    await machine.runFailure(actionlint.install)
+    const downloads = machine.read("calls.log").split("\n").filter((call) => call.startsWith("curl "))
+    const named = downloads.filter((call) => call.includes("--user-agent dot/"))
+    expect(named).toHaveLength(2)
+    expect(named).toEqual(downloads.filter((call) => call.includes("https://codeberg.org/")))
+    expect(downloads.length).toBeGreaterThan(named.length)
   })
 
   test("a Neovim update that cannot download leaves the old one working", async () => {

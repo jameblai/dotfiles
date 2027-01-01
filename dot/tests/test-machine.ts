@@ -52,7 +52,7 @@ output=""; url=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) output="$2"; shift 2 ;;
-    --retry|--retry-delay|--connect-timeout) shift 2 ;;
+    --retry|--retry-delay|--connect-timeout|--user-agent) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac
