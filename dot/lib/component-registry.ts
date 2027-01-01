@@ -1,5 +1,5 @@
 import type { Component } from "./component.ts"
-import { actionlint, basedpyright, docker, forgejoCli, gh, hunk, neovim, starship, uv } from "./components/linux-tools.ts"
+import { actionlint, basedpyright, docker, forgejoCli, gh, hunk, neovim, starship, tailscale, uv } from "./components/linux-tools.ts"
 import {
   discord,
   dropbox,
@@ -8,6 +8,7 @@ import {
   hex,
   onePassword,
   spotify,
+  steam,
   symbolsNerdFont,
   t3codeDesktop,
   yubicoAuthenticator
@@ -50,6 +51,7 @@ export const componentRegistry: ReadonlyArray<Component> = [
   basedpyright, // needs uv
   hunk,
   starship,
+  tailscale, // rex-server uses it
   bun,
   vitePlus,
   rust,
@@ -74,6 +76,7 @@ export const componentRegistry: ReadonlyArray<Component> = [
   hex,
   discord,
   spotify,
+  steam,
   t3codeDesktop,
   symbolsNerdFont,
   dropbox,

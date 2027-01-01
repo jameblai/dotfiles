@@ -7,7 +7,8 @@ import { installFromRpmRepository } from "./rpm-repositories.ts"
  * **Details**
  *
  * Terra's own terra-release package adds the same repository, but installs without a signature check. Terra
- * also has newer builds of a few packages from elsewhere, such as Steam, and dnf upgrades to those.
+ * also builds packages that other repositories have, such as 1Password and Steam. Its priority is below their
+ * default of 99, so dnf takes a package from Terra only when no other repository has it.
  */
 export const installFromTerra = (...packages: ReadonlyArray<string>) =>
   installFromRpmRepository({
@@ -22,6 +23,7 @@ export const installFromTerra = (...packages: ReadonlyArray<string>) =>
       "gpgcheck=1",
       "gpgkey=https://repos.fyralabs.com/terra$releasever/key.asc",
       "skip_if_unavailable=1",
+      "priority=100",
       ""
     ].join("\n"),
     packages

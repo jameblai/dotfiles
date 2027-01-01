@@ -28,7 +28,7 @@ describe("selectComponents", () => {
 
   test("Fedora gets the Linux tools, and only those its own packages lack", async () => {
     const onMela = (await select(mela)).names
-    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "t3code"]))
+    expect(onMela).toEqual(expect.arrayContaining(["bun", "uv", "hunk", "starship", "tailscale", "t3code"]))
     // Joining the docker group would give agents root without sudo's password.
     expect(onMela).not.toContain("docker")
     expect(onMela).not.toContain("gh")
@@ -40,7 +40,7 @@ describe("selectComponents", () => {
   test("apps are only for a Fedora with a desktop", async () => {
     const apps = [
       "1password", "helium", "grok-bot", "hex", "t3code-desktop", "discord", "spotify", "symbols-nerd-font", "dropbox",
-      "yubico-authenticator"
+      "yubico-authenticator", "steam"
     ]
     expect((await select(mela)).names).toEqual(expect.arrayContaining(apps))
     const headless = [{ os: "fedora", hostname: "a-vm", hasDesktop: false }, tsuzuri, perlica] as const

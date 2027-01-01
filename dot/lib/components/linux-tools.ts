@@ -1,11 +1,12 @@
 import { Effect } from "effect"
 import { installFromAptRepository } from "../apt-repositories.ts"
 import type { AptRepository } from "../apt-repositories.ts"
-import { complete } from "../component.ts"
+import { complete, incomplete } from "../component.ts"
 import { HomeFiles } from "../home-files.ts"
 import { Machine } from "../machine.ts"
 import { Processes } from "../processes.ts"
 import { readLatestReleaseTag, unpackArchive } from "../release-downloads.ts"
+import { installFromRpmRepository } from "../rpm-repositories.ts"
 import { installFromTerra } from "../terra-repository.ts"
 import { defineToolComponent } from "../tool-component.ts"
 
@@ -218,4 +219,36 @@ export const starship = defineToolComponent({
   requirement: "optional",
   location: { systemPath: "/usr/bin/starship" },
   installer: Effect.andThen(installFromTerra("starship"), removeDownloadedStarship)
+})
+
+/** Tailscale from its own rpm repository. The packages component upgrades it. Rex and T3 Code are reached through it. */
+export const tailscale = defineToolComponent({
+  name: "tailscale",
+  title: "Tailscale",
+  target: "fedora",
+  requirement: "optional",
+  location: { program: "tailscale" },
+  installer: installFromRpmRepository({
+    file: "/etc/yum.repos.d/tailscale.repo",
+    text: [
+      "[tailscale-stable]",
+      "name=Tailscale stable",
+      "baseurl=https://pkgs.tailscale.com/stable/fedora/$basearch",
+      "enabled=1",
+      "type=rpm",
+      "repo_gpgcheck=1",
+      "gpgcheck=1",
+      "gpgkey=https://pkgs.tailscale.com/stable/fedora/repo.gpg",
+      ""
+    ].join("\n"),
+    packages: ["tailscale"]
+  }),
+  configure: Effect.gen(function*() {
+    const processes = yield* Processes
+    const enabled = yield* processes.capture("systemctl", ["is-enabled", "tailscaled"])
+    if (enabled.exitCode !== 0) yield* processes.run("sudo", ["systemctl", "enable", "--now", "tailscaled"])
+    // Exits 1 when signed out or stopped. Signing in needs a browser, so leave it to the user.
+    const status = yield* processes.capture("tailscale", ["status"])
+    return status.exitCode === 0 ? complete : incomplete("Tailscale is not connected", "Run: sudo tailscale up")
+  })
 })

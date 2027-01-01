@@ -36,6 +36,8 @@ describe("desktop apps", () => {
     using machine = makeDesktop()
     expect((await machine.runFailure(symbolsNerdFont.install))._tag).toBe("ToolStillMissing")
     expect(machine.read("etc/yum.repos.d/terra.repo")).toContain("gpgcheck=1")
+    // Below the default of 99, or Terra's 1Password replaces the one from 1Password.
+    expect(machine.read("etc/yum.repos.d/terra.repo")).toContain("priority=100")
     machine.write("usr/share/fonts/nerd-fonts/NerdFontsSymbolsOnly/SymbolsNerdFont-Regular.ttf", "")
     expect(await machine.run(symbolsNerdFont.install)).toEqual({ status: "complete" })
   })

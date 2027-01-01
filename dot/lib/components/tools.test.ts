@@ -3,7 +3,7 @@ import { statSync } from "node:fs"
 import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
-import { actionlint, docker, forgejoCli, gh, hunk, neovim, starship } from "./linux-tools.ts"
+import { actionlint, docker, forgejoCli, gh, hunk, neovim, starship, tailscale } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
 import { rexServer, rexTheme } from "./rex.ts"
@@ -429,6 +429,16 @@ describe("Starship on mela", () => {
 })
 
 describe("services on mela", () => {
+  test("Tailscale's service is started, and signing in is left to the user", async () => {
+    using machine = makeTestMachine(mela)
+    machine.program("tailscale", "[ -f \"$TEST_ROOT/signed-in\" ]")
+    machine.program("systemctl", "[ \"$1\" = is-enabled ] && [ ! -f \"$TEST_ROOT/signed-in\" ] && exit 1; exit 0")
+    expect(await machine.run(tailscale.install)).toMatchObject({ nextStep: "Run: sudo tailscale up" })
+    expect(machine.calls()).toContain("systemctl enable --now tailscaled")
+    machine.write("signed-in", "")
+    expect(await machine.run(tailscale.install)).toEqual({ status: "complete" })
+  })
+
   test("Rex comes from Superlogical's rpm repository and starts at boot", async () => {
     using machine = makeTestMachine(mela)
     // macOS's install has no -D.

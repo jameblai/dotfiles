@@ -148,6 +148,16 @@ export const t3codeDesktop = defineToolComponent({
   installer: installFromTerra("t3code")
 })
 
+/** Steam from RPM Fusion when its repository is on, as Fedora's installer offers, and otherwise from Terra. */
+export const steam = defineToolComponent({
+  name: "steam",
+  title: "Steam",
+  target: "fedora-desktop",
+  requirement: "optional",
+  location: { program: "steam" },
+  installer: installFromTerra("steam")
+})
+
 /** Symbols Nerd Font from Terra, which gives terminals the icons other fonts lack. */
 export const symbolsNerdFont = defineToolComponent({
   name: "symbols-nerd-font",
