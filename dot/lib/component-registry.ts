@@ -10,7 +10,6 @@ import {
   spotify,
   steam,
   symbolsNerdFont,
-  t3codeDesktop,
   yubicoAuthenticator
 } from "./components/desktop-apps.ts"
 import { executorMcp } from "./components/executor-mcp.ts"
@@ -77,7 +76,6 @@ export const componentRegistry: ReadonlyArray<Component> = [
   discord,
   spotify,
   steam,
-  t3codeDesktop,
   symbolsNerdFont,
   dropbox,
   yubicoAuthenticator,

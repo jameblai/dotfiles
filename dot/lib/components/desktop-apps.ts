@@ -138,16 +138,6 @@ export const spotify = defineToolComponent({
   installer: installFromTerra("spotify-launcher")
 })
 
-/** T3 Code's desktop app from Terra. The packages component upgrades it. The t3code component is its server. */
-export const t3codeDesktop = defineToolComponent({
-  name: "t3code-desktop",
-  title: "T3 Code desktop",
-  target: "fedora-desktop",
-  requirement: "optional",
-  location: { program: "t3code" },
-  installer: installFromTerra("t3code")
-})
-
 /** Steam from RPM Fusion when its repository is on, as Fedora's installer offers, and otherwise from Terra. */
 export const steam = defineToolComponent({
   name: "steam",

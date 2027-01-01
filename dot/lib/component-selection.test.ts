@@ -39,7 +39,7 @@ describe("selectComponents", () => {
 
   test("apps are only for a Fedora with a desktop", async () => {
     const apps = [
-      "1password", "helium", "grok-bot", "hex", "t3code-desktop", "discord", "spotify", "symbols-nerd-font", "dropbox",
+      "1password", "helium", "grok-bot", "hex", "discord", "spotify", "symbols-nerd-font", "dropbox",
       "yubico-authenticator", "steam"
     ]
     expect((await select(mela)).names).toEqual(expect.arrayContaining(apps))
