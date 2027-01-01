@@ -204,21 +204,14 @@ export const hunk = defineToolComponent({
   updater: { program: "hunk", args: ["update"], env: { HUNK_NO_MODIFY_PATH: "1" } }
 })
 
-// Starship's own installer put it here before, where it would hide the package.
-const removeDownloadedStarship = Effect.gen(function*() {
-  const machine = yield* Machine
-  const files = yield* HomeFiles
-  yield* files.remove(`${machine.home}/.local/bin/starship`)
-})
-
 /** Starship, the prompt, from Terra, because Fedora does not package it. The packages component upgrades it. */
 export const starship = defineToolComponent({
   name: "starship",
   title: "Starship",
   target: "fedora",
   requirement: "optional",
-  location: { systemPath: "/usr/bin/starship" },
-  installer: Effect.andThen(installFromTerra("starship"), removeDownloadedStarship)
+  location: { program: "starship" },
+  installer: installFromTerra("starship")
 })
 
 /** Tailscale from its own rpm repository. The packages component upgrades it. Rex and T3 Code are reached through it. */
