@@ -51,7 +51,7 @@ const installMissing = Effect.gen(function*() {
   return complete
 })
 
-/** T3 Code as a user service on tsuzuri and mela that keeps running after logout. perlica has the desktop app. */
+/** T3 Code as a user service on tsuzuri and mela that keeps running after logout. Desktops also have the app. */
 export const t3code = defineComponent({
   name: "t3code",
   title: "T3 Code",

@@ -14,7 +14,7 @@ import { layerRemoteDownloads } from "../lib/remote-downloads.ts"
 import { TerminalOutput } from "../lib/terminal-output.ts"
 
 /** Machine to imitate. */
-export type TestHost = Pick<MachineInfo, "os" | "hostname">
+export type TestHost = Pick<MachineInfo, "os" | "hostname" | "hasDesktop">
 
 /**
  * A temporary machine: its own home, repo, `/etc` and PATH.
@@ -162,10 +162,10 @@ exec "$@"`
 }
 
 /** perlica, the Mac. */
-export const perlica: TestHost = { os: "darwin", hostname: "perlica" }
+export const perlica: TestHost = { os: "darwin", hostname: "perlica", hasDesktop: true }
 
 /** tsuzuri, the Debian machine. */
-export const tsuzuri: TestHost = { os: "debian", hostname: "tsuzuri" }
+export const tsuzuri: TestHost = { os: "debian", hostname: "tsuzuri", hasDesktop: false }
 
-/** mela, the Fedora machine. */
-export const mela: TestHost = { os: "fedora", hostname: "mela" }
+/** mela, the Fedora desktop. */
+export const mela: TestHost = { os: "fedora", hostname: "mela", hasDesktop: true }

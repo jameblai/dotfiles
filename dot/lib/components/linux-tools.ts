@@ -6,7 +6,7 @@ import { HomeFiles } from "../home-files.ts"
 import { Machine } from "../machine.ts"
 import { Processes } from "../processes.ts"
 import { readLatestReleaseTag, unpackArchive } from "../release-downloads.ts"
-import { RemoteDownloads } from "../remote-downloads.ts"
+import { installFromTerra } from "../terra-repository.ts"
 import { defineToolComponent } from "../tool-component.ts"
 
 // Tools the Brewfile covers on macOS, but that Debian or Fedora lack or ship too old.
@@ -203,28 +203,19 @@ export const hunk = defineToolComponent({
   updater: { program: "hunk", args: ["update"], env: { HUNK_NO_MODIFY_PATH: "1" } }
 })
 
-const starshipReleases = "https://api.github.com/repos/starship/starship/releases/latest"
-
-const installStarship = Effect.gen(function*() {
+// Starship's own installer put it here before, where it would hide the package.
+const removeDownloadedStarship = Effect.gen(function*() {
   const machine = yield* Machine
-  const downloads = yield* RemoteDownloads
   const files = yield* HomeFiles
-  // The installer refuses a directory that does not exist yet.
-  yield* files.ensureDirectory(`${machine.home}/.local/bin`)
-  yield* downloads.runInstallScript({
-    url: "https://starship.rs/install.sh",
-    shell: "sh",
-    args: ["--yes", "--bin-dir", `${machine.home}/.local/bin`]
-  })
+  yield* files.remove(`${machine.home}/.local/bin/starship`)
 })
 
-/** Starship, the prompt, which Fedora does not package. */
+/** Starship, the prompt, from Terra, because Fedora does not package it. The packages component upgrades it. */
 export const starship = defineToolComponent({
   name: "starship",
   title: "Starship",
   target: "fedora",
   requirement: "optional",
-  location: { program: "starship" },
-  installer: installStarship,
-  updater: updateFromRelease({ url: starshipReleases, program: "starship", versionArgs: ["--version"] }, installStarship)
+  location: { systemPath: "/usr/bin/starship" },
+  installer: Effect.andThen(installFromTerra("starship"), removeDownloadedStarship)
 })

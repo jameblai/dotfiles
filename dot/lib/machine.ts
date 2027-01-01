@@ -7,6 +7,8 @@ export type MachineOs = "darwin" | "debian" | "fedora"
 /** Facts about the machine dot runs on, read once at startup. */
 export interface MachineInfo {
   readonly os: MachineOs
+  /** Whether someone can log in to a graphical desktop here. Always true on macOS. */
+  readonly hasDesktop: boolean
   /** Short host name, without a domain. */
   readonly hostname: string
   readonly user: string
@@ -89,6 +91,18 @@ const detectOs = Effect.gen(function*() {
   })
 })
 
+// Looks for a desktop instead of a VM, because a VM can have one and a physical server may not.
+// systemd's default target does not tell: Debian uses graphical.target without a desktop too.
+const detectDesktop = Effect.fnUntraced(function*(os: MachineOs) {
+  if (os === "darwin") return true
+  const files = yield* FileSystem.FileSystem
+  const sessions = yield* Effect.forEach(
+    ["/usr/share/wayland-sessions", "/usr/share/xsessions"],
+    (directory) => files.readDirectory(directory).pipe(Effect.orElseSucceed((): Array<string> => []))
+  )
+  return sessions.flat().some((name) => name.endsWith(".desktop"))
+})
+
 /** Layer that reads this machine's facts from the environment and operating system. */
 export const layerMachine = (repo: string) =>
   Layer.effect(
@@ -105,6 +119,7 @@ export const layerMachine = (repo: string) =>
       )
       return Machine.of({
         os,
+        hasDesktop: yield* detectDesktop(os),
         hostname: hostname().split(".")[0] ?? hostname(),
         user: userInfo().username,
         home: environment.home,

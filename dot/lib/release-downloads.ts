@@ -34,7 +34,7 @@ export const readLatestReleaseTag = Effect.fnUntraced(function*(url: string) {
   return release.tag_name
 })
 
-/** Downloads a `.tar.gz` and unpacks it, or only the named members, into an existing directory. */
+/** Downloads a `.tar.gz` or `.tar.xz` and unpacks it, or only the named members, into an existing directory. */
 export const unpackArchive = Effect.fnUntraced(function*(
   url: string,
   directory: string,
@@ -44,11 +44,11 @@ export const unpackArchive = Effect.fnUntraced(function*(
   const downloads = yield* RemoteDownloads
   const files = yield* HomeFiles
   const processes = yield* Processes
-  const archive = `${machine.home}/.local/state/dot/download-${process.pid}.tar.gz`
+  const archive = `${machine.home}/.local/state/dot/download-${process.pid}.tar`
   yield* Effect.gen(function*() {
     yield* files.ensureDirectory(`${machine.home}/.local/state/dot`)
     yield* files.ensureDirectory(directory)
     yield* downloads.saveTo(url, archive)
-    yield* processes.run("tar", ["-xzf", archive, "-C", directory, ...members])
+    yield* processes.run("tar", ["-xf", archive, "-C", directory, ...members])
   }).pipe(Effect.ensuring(Effect.ignore(files.remove(archive))))
 })

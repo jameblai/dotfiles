@@ -3,7 +3,7 @@ import { statSync } from "node:fs"
 import { makeTestMachine, mela, perlica, tsuzuri } from "../../tests/test-machine.ts"
 import type { TestMachine } from "../../tests/test-machine.ts"
 import type { Step } from "../component.ts"
-import { actionlint, docker, forgejoCli, gh, hunk, neovim } from "./linux-tools.ts"
+import { actionlint, docker, forgejoCli, gh, hunk, neovim, starship } from "./linux-tools.ts"
 import { loginShell } from "./login-shell.ts"
 import { packages } from "./packages.ts"
 import { rexServer, rexTheme } from "./rex.ts"
@@ -400,6 +400,31 @@ describe("services on tsuzuri", () => {
     expect(machine.exists("usr/local/bin/rex")).toBe(false)
     expect(machine.calls()).toContain("usr/local/bin/rex server uninstall")
     expect(machine.calls().at(-1)).toBe("systemctl --user enable rex.service")
+  })
+})
+
+describe("Starship on mela", () => {
+  const makeStarshipMachine = (dnfScript: string) => {
+    const machine = makeTestMachine(mela)
+    // macOS's install has no -D.
+    machine.program("install", "shift 3; mkdir -p \"$(dirname \"$2\")\"; cp \"$1\" \"$2\"")
+    machine.program("dnf", dnfScript)
+    machine.write("home/.local/bin/starship", "downloaded")
+    return machine
+  }
+
+  test("Terra's package replaces the downloaded one, once", async () => {
+    using machine = makeStarshipMachine("mkdir -p \"$TEST_ROOT/usr/bin\"; touch \"$TEST_ROOT/usr/bin/starship\"")
+    await machine.run(updateOf(starship))
+    await machine.run(updateOf(starship))
+    expect(machine.exists("home/.local/bin/starship")).toBe(false)
+    expect(machine.calls().filter((call) => call.startsWith("dnf"))).toEqual(["dnf install -y starship"])
+  })
+
+  test("a failed install keeps the downloaded one", async () => {
+    using machine = makeStarshipMachine("exit 1")
+    await machine.runFailure(starship.install)
+    expect(machine.exists("home/.local/bin/starship")).toBe(true)
   })
 })
 

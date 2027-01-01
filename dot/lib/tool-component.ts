@@ -2,7 +2,7 @@ import { Effect, Result, Schema } from "effect"
 import { checkThat, complete, defineComponent, failed, incomplete } from "./component.ts"
 import type { Component, ComponentFailure, ComponentServices, Requirement, StepOutcome, Target } from "./component.ts"
 import { HomeFiles } from "./home-files.ts"
-import { Machine } from "./machine.ts"
+import { Machine, systemPath } from "./machine.ts"
 import { Processes } from "./processes.ts"
 import type { CommandOptions } from "./processes.ts"
 import { RemoteDownloads } from "./remote-downloads.ts"
@@ -14,8 +14,11 @@ export class ToolStillMissing extends Schema.TaggedError<ToolStillMissing>()("To
   message: Schema.String
 }) {}
 
-/** Where a tool counts as installed: anywhere on PATH, or at one path under the home directory. */
-export type ToolLocation = { readonly program: string } | { readonly homePath: string }
+/** Where a tool counts as installed: anywhere on PATH, or at one path, under the home directory or not. */
+export type ToolLocation =
+  | { readonly program: string }
+  | { readonly homePath: string }
+  | { readonly systemPath: `/${string}` }
 
 /** Command that updates an installed tool. */
 export interface UpdateCommand {
@@ -47,7 +50,7 @@ export interface Tool<Name extends string> {
 export const isToolInstalled = Effect.fnUntraced(function*(location: ToolLocation) {
   if ("program" in location) return yield* Effect.flatMap(Processes, (processes) => processes.isInstalled(location.program))
   const machine = yield* Machine
-  return yield* Effect.flatMap(HomeFiles, (files) => files.exists(`${machine.home}/${location.homePath}`))
+  return yield* Effect.flatMap(HomeFiles, (files) => files.exists("homePath" in location ? `${machine.home}/${location.homePath}` : systemPath(machine, location.systemPath)))
 })
 
 const runCommand = (command: UpdateCommand) =>

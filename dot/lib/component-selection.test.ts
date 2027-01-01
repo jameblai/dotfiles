@@ -23,7 +23,7 @@ describe("selectComponents", () => {
     expect(onPerlica).not.toContain("t3code")
     expect(onTsuzuri).toContain("t3code")
     expect(onTsuzuri).not.toContain("homebrew")
-    expect((await select({ os: "debian", hostname: "another-vm" })).names).not.toContain("t3code")
+    expect((await select({ os: "debian", hostname: "another-vm", hasDesktop: false })).names).not.toContain("t3code")
   })
 
   test("Fedora gets the Linux tools, and only those its own packages lack", async () => {
@@ -35,6 +35,19 @@ describe("selectComponents", () => {
     expect(onMela).not.toContain("neovim")
     expect(onMela).not.toContain("homebrew")
     expect((await select(tsuzuri)).names).not.toContain("starship")
+  })
+
+  test("apps are only for a Fedora with a desktop", async () => {
+    const apps = [
+      "1password", "helium", "grok-bot", "hex", "t3code-desktop", "discord", "spotify", "symbols-nerd-font", "dropbox",
+      "yubico-authenticator"
+    ]
+    expect((await select(mela)).names).toEqual(expect.arrayContaining(apps))
+    const headless = [{ os: "fedora", hostname: "a-vm", hasDesktop: false }, tsuzuri, perlica] as const
+    for (const host of headless) {
+      const { names } = await select(host)
+      expect(names.filter((name) => apps.includes(name))).toEqual([])
+    }
   })
 
   test("keeps run order and spacing-tolerant names for --only", async () => {

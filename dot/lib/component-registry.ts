@@ -1,5 +1,17 @@
 import type { Component } from "./component.ts"
 import { actionlint, basedpyright, docker, forgejoCli, gh, hunk, neovim, starship, uv } from "./components/linux-tools.ts"
+import {
+  discord,
+  dropbox,
+  grokBot,
+  helium,
+  hex,
+  onePassword,
+  spotify,
+  symbolsNerdFont,
+  t3codeDesktop,
+  yubicoAuthenticator
+} from "./components/desktop-apps.ts"
 import { executorMcp } from "./components/executor-mcp.ts"
 import { homebrew } from "./components/homebrew.ts"
 import { loginShell } from "./components/login-shell.ts"
@@ -56,5 +68,15 @@ export const componentRegistry: ReadonlyArray<Component> = [
   rexTheme,
   rexServer, // needs the drop-in from stow
   t3code,
+  helium,
+  onePassword,
+  grokBot,
+  hex,
+  discord,
+  spotify,
+  t3codeDesktop,
+  symbolsNerdFont,
+  dropbox,
+  yubicoAuthenticator,
   loginShell
 ]

@@ -7,6 +7,8 @@ import type { UpdateRequest } from "../component.ts"
 import { HomeFiles } from "../home-files.ts"
 import { Machine, systemPath } from "../machine.ts"
 import { Processes } from "../processes.ts"
+import { hasRpmRepository, installFromRpmRepository } from "../rpm-repositories.ts"
+import type { RpmRepository } from "../rpm-repositories.ts"
 import { TerminalOutput } from "../terminal-output.ts"
 
 const importThemeByHand = "Open Rex, turn on Remote Control, then run: dot init --only rex-theme"
@@ -90,46 +92,26 @@ const rexRepository: AptRepository = {
   installFlags: ["--allow-downgrades"]
 }
 
-// Superlogical's rpm repository file, on the snapshot channel like the apt one.
-const rexRpmRepositoryFile = "/etc/yum.repos.d/rex.repo"
-const rexRpmRepository = [
-  "[rex]",
-  "name=Rex (snapshot)",
-  "baseurl=https://pkgs.superlogical.com/rex/rpm/snapshot/$basearch",
-  "enabled=1",
-  "gpgcheck=1",
-  "repo_gpgcheck=1",
-  "gpgkey=https://pkgs.superlogical.com/rex/keys/rex.asc",
-  ""
-].join("\n")
-
-const installRexOnFedora = Effect.gen(function*() {
-  const machine = yield* Machine
-  const files = yield* HomeFiles
-  const processes = yield* Processes
-  const staging = `${machine.home}/.local/state/dot/rpm-${process.pid}`
-  yield* Effect.gen(function*() {
-    yield* files.ensureDirectory(staging)
-    yield* files.replaceText(`${staging}/rex.repo`, rexRpmRepository, { newFileMode: 0o644 })
-    // sudo cannot write through our own file service, so stage the file and install it.
-    yield* processes.run("sudo", [
-      "install",
-      "-D",
-      "-m",
-      "0644",
-      `${staging}/rex.repo`,
-      systemPath(machine, rexRpmRepositoryFile)
-    ])
-  }).pipe(Effect.ensuring(Effect.ignore(files.remove(staging))))
-  // -y also accepts Superlogical's signing key, which the repository file names.
-  yield* processes.run("sudo", ["dnf", "install", "-y", "rex"])
-})
+// Superlogical's rpm repository, on the snapshot channel like the apt one.
+const rexRpmRepository: RpmRepository = {
+  file: "/etc/yum.repos.d/rex.repo",
+  text: [
+    "[rex]",
+    "name=Rex (snapshot)",
+    "baseurl=https://pkgs.superlogical.com/rex/rpm/snapshot/$basearch",
+    "enabled=1",
+    "gpgcheck=1",
+    "repo_gpgcheck=1",
+    "gpgkey=https://pkgs.superlogical.com/rex/keys/rex.asc",
+    ""
+  ].join("\n"),
+  packages: ["rex"]
+}
 
 const hasRexRepository = Effect.gen(function*() {
   const machine = yield* Machine
-  const files = yield* HomeFiles
   return machine.os === "fedora"
-    ? yield* files.exists(systemPath(machine, rexRpmRepositoryFile))
+    ? yield* hasRpmRepository(machine, rexRpmRepository)
     : yield* hasAptRepository(machine, rexRepository)
 })
 
@@ -144,7 +126,7 @@ const setUpRexServer = Effect.fnUntraced(function*(request: UpdateRequest) {
   const oldRex = systemPath(machine, "/usr/local/bin/rex")
 
   if (!(yield* hasRexRepository) || !(yield* files.exists(packagedRex))) {
-    yield* machine.os === "fedora" ? installRexOnFedora : installFromAptRepository(rexRepository)
+    yield* machine.os === "fedora" ? installFromRpmRepository(rexRpmRepository) : installFromAptRepository(rexRepository)
   }
   if (yield* files.exists(oldRex)) {
     // Stopping the old server ends every program in its sessions.
